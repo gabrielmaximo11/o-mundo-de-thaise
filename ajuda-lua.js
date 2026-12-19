@@ -67,7 +67,7 @@ function periodOf(q,base){
  const explicit=q.match(/\b(0?[1-9]|1[012])\/(20\d\d)\b/)
  if(explicit)return explicit[2]+'-'+pad(explicit[1])
  if(named>=0)return (q.match(/\b20\d\d\b/)?.[0]||base.slice(0,4))+'-'+pad(named+1)
- if(/mes passado|mes anterior|ultimo mes/.test(q))return period(monthlyDate(base+'-01',-1))
+ if(!/compar|mais que|menos que|evolucao/.test(q)&&/mes passado|mes anterior|ultimo mes/.test(q))return period(monthlyDate(base+'-01',-1))
  if(/proximo mes|mes que vem/.test(q))return period(monthlyDate(base+'-01',1))
  if(/este mes|esse mes|mes atual|hoje/.test(q))return period(currentDay())
  return base
