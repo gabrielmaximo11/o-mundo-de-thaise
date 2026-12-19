@@ -167,17 +167,23 @@ function reserveGuide(m,s=summary(m),manual=0){
  else if(!goal||goal>saved)message+='\nEscolha um aporte que caiba no orçamento e separe-o quando receber. Mesmo um valor pequeno conta.'
  return {key:'reserve',page:3,m,answer:message,source:true,calculator:true,label:'Ver reserva',base,next}
 }
+guide('cycle',6,'Registrar a menstruação',/menstr|ciclo|fluxo menstrual|colica/,'Em Ciclo, toque no primeiro dia da menstruação. Se ela ainda estiver em andamento, deixe o último dia vazio. Você pode anotar fluxo, sintomas e observações. Depois, use “Informar último dia” e salve. Toque nos dias coloridos para editar.')
+guide('forecast',6,'Como funciona a previsão?',/previsao do ciclo/,'Depois de três inícios registrados, a Lua calcula a média dos últimos intervalos, até seis. A previsão aparece depois que você informa o fim do último período. É uma estimativa e não deve ser usada como método contraceptivo.')
+guide('meds',7,'Organizar medicamentos',/medicamento|remedio|dose|comprimido/,'Em Medicamentos, toque em “+ Medicamento”. Copie da prescrição o nome, o tipo, a dose e a unidade. Escolha a data, a frequência e os horários. Use “+ Horário” para incluir mais de um. A agenda não envia alarmes com o site fechado. Para dúvidas sobre dose ou esquecimento, consulte seu médico ou farmacêutico.')
+guide('taken',7,'Registrar uma dose',/tomei|tomada/,'Em Medicamentos, toque no dia e confira o horário. Use “Tomei” ou “Não tomei” apenas para registrar o que aconteceu. Se marcou por engano, toque em “Desfazer”. A agenda não orienta reposição de dose.')
 const shortcuts=[
  ['shift','due','exam','reserve','bible','note','sync','login'],
  ['shift','swap','off','colors','hours','past','pdf'],
  ['exam','game','review','import','news'],
  ['cash','pay','due','paid','plan','reserve','jar','balance'],
- ['bible','books'],['note']
+ ['bible','books'],['note'],['cycle','forecast'],['meds','taken']
 ]
 const prompts=['Como está minha reserva?','Quanto posso gastar?','Como está meu orçamento?','Quais contas vencem em 10 dias?','Posso gastar R$ 150?','Onde posso economizar?','Comparar com o mês anterior']
 let context=null
 function resolve(text,area,base,previous){
  const q=norm(text),m=periodOf(q,base)
+ if(/menstr|ciclo|ovulac|fertil|colica/.test(q)||area===6&&/fluxo|periodo|previsao|sintoma/.test(q))return /previs|estim|proxim|fertil|ovul|atras|quantos dias/.test(q)?guides.forecast:guides.cycle
+ if(/medicamento|medicacao|remedio|dose|comprimido|capsula|tomei|tomar|farmaco/.test(q)||area===7&&/horario|agenda|alarme/.test(q))return /tomei|esqueci|tomada|desfazer|registrar.*dose/.test(q)?guides.taken:guides.meds
  if(/(gasto|cust|despesa).*essencia|custo de vida|simular.*reserva/.test(q)&&amount(q))return reserveGuide(m,summary(m),amount(q))
  if(/(reserva|juntar|poupar|guardar|aportar|meta)/.test(q)&&/em [0-9]{1,3} meses/.test(q)&&!/(reserva (de|para) [0-9]|cobrir [0-9])/.test(q)){
   const n=Number(q.match(/em ([0-9]{1,3}) meses/)[1]),s=summary(m),calc=reserveGuide(m,s)
@@ -252,6 +258,7 @@ function suggestions(area){
  select.onchange=()=>{let v=select.value;select.value='';if(guides[v])ask(guides[v].title,guides[v]);else if(v)ask(prompts[Number(v.slice(1))])}
  const quick=node('div','lua-quick')
  quick.append(button('Minha reserva',()=>ask(prompts[0])),button('Quanto posso gastar?',()=>ask(prompts[1])))
+ if(area===6||area===7){quick.replaceChildren();for(const k of shortcuts[area])quick.append(button(guides[k].title,()=>ask(guides[k].title,guides[k])));tools.append(quick,select);return}
  const key=shortcuts[area][0];quick.append(button(guides[key].title,()=>ask(guides[key].title,guides[key])))
  tools.append(quick,select)
 }
