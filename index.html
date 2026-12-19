@@ -4,4 +4,32 @@
 @media(max-width:800px){aside{width:100%;top:auto;bottom:0;padding:6px 2px calc(6px + env(safe-area-inset-bottom));z-index:4;border-top:1px solid #eee}aside>:not(nav){display:none}nav{grid-template-columns:repeat(6,1fr);gap:0}nav button{display:flex;flex-direction:column;gap:4px;font-size:10px;padding:9px 0}main{margin:0;padding:18px 14px 104px}.mobile{display:flex}.hero{padding:20px;background-position:64% center}.hero h1{font-size:29px}.hero p{font-size:14px;max-width:75%}.card{padding:16px}.cal{gap:3px}.cal button{padding:3px;min-height:65px;border-radius:7px}.tag{font-size:10px}.login{grid-template-columns:1fr}.login .sky{background-position:55% center;min-height:195px;padding:20px}.login h1{font-size:33px}.form{padding:22px 14px}.gate{padding:10px 0}h1{font-size:31px}.login .sky small{font-size:11px}.bar{gap:6px}.brand{font-size:20px}.flow{grid-template-columns:1fr}}
 .moneyCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.moneyCards b{font-size:clamp(18px,2vw,25px);font-variant-numeric:tabular-nums}.moneyCards .card{padding:18px}.moneyCards small{display:block;margin-bottom:4px}
 @media(max-width:640px){.moneyCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.moneyCards .card{padding:12px}.moneyCards b{font-size:clamp(15px,4vw,19px)}.moneyCards small{font-size:12px}}
-</style><body><div id="app"></div><dialog id="modal"></dialog><script src="estudos.js?v=3"></script><script src="lua.js?v=4"></script></body></html>
+#lua-fab{position:fixed;z-index:6;right:22px;bottom:20px;border:2px solid white;border-radius:40px;padding:14px 19px;background:linear-gradient(140deg,#7d5ca8,#493066);color:#fff6de;box-shadow:0 6px 24px #34234a36;font-size:16px}
+main{padding-bottom:102px}
+#lua-dialog{position:fixed;inset:auto 22px 22px auto;margin:0;padding:0;width:min(420px,96vw);height:min(690px,92dvh);overflow:hidden;box-shadow:0 10px 60px #24123e4a}
+#lua-dialog[open]{display:flex;flex-direction:column}
+#lua-dialog::backdrop{background:#25193938;backdrop-filter:none}
+.lua-top,.lua-form,.lua-nudge{display:flex;align-items:center;gap:9px;padding:13px 16px}
+.lua-top{background:linear-gradient(130deg,#483166,#73509a);color:white;font-size:12px}
+.lua-top b{font:23px Georgia,serif}
+.lua-top button{padding:9px;color:white;background:#ffffff22;font-size:12px}
+.lua-log{position:relative;flex:1;overflow-y:auto;overscroll-behavior:contain;background:#faf8fc;padding:14px;font-size:14px}
+.lua-answer,.lua-user{border-radius:18px;padding:13px 15px;margin:0 14px 12px 0;white-space:pre-line;overflow-wrap:anywhere;background:white;border:1px solid #eae4ef;border-bottom-left-radius:5px}
+.lua-user{width:fit-content;max-width:88%;margin-left:auto;margin-right:0;color:white;background:#614682;border-radius:18px 18px 5px 18px}
+.lua-answer small,.lua-answer a{display:block;margin:7px 0;font-size:12px}
+.lua-answer button{margin:9px 5px 0 0;padding:9px 12px;font-size:13px}
+.lua-tools{padding:9px 12px 0;border-top:1px solid #eee8f4}
+.lua-tools select{margin:6px 0 0;font-size:14px;padding:7px}
+.lua-quick{display:flex;overflow:auto;gap:6px;scrollbar-width:thin}
+.lua-quick button{padding:7px 10px;white-space:nowrap;font-size:12px}
+.lua-form{padding:10px 12px 13px}
+.lua-form input{margin:0;flex:1}
+.lua-calc{display:grid;align-items:center;grid-template-columns:1fr auto;gap:4px;margin:14px 0}
+.lua-calc label{grid-column:1/-1;margin:0}
+.lua-calc button,.lua-calc input{margin:0}
+.lua-nudge{background:#e7f3ef;color:#235b50;border-radius:16px;margin:17px 0;flex-wrap:wrap;font-size:14px}
+.lua-nudge button{background:#fff;color:#225e52;font-size:13px}
+@media(max-width:800px){#lua-fab{bottom:calc(78px + env(safe-area-inset-bottom));right:12px;padding:11px 14px;font-size:14px}main{padding-bottom:calc(149px + env(safe-area-inset-bottom))}}
+@media(max-width:520px){#lua-dialog{inset:auto 0 0 0;width:100%;max-width:100%;height:93dvh;max-height:100dvh;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}.lua-top{padding:10px 12px}.lua-log{padding:10px}.lua-answer{margin-right:4px}}
+@media(max-height:480px){.lua-quick,.lua-tools{display:none}#lua-dialog{inset:0 0 0 auto;height:100dvh;max-height:100dvh}}
+</style><body><div id="app"></div><dialog id="modal"></dialog><script src="estudos.js?v=3"></script><script src="lua.js?v=4"></script><script src="ajuda-lua.js?v=1"></script></body></html>
