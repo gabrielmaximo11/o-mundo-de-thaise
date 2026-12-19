@@ -13,7 +13,7 @@ guide('import',2,'Importar um edital',/import|upload|anex|digitaliz|escanead|con
 guide('pdf',1,'Baixar a escala em PDF',/export|imprim|compartilh|baixar|mandar.*escala|enviar.*escala/,
  'Escolha o mês na Escala e toque em “Exportar PDF”. Marque a opção de observações somente se quiser incluí-las. Toque em “Baixar PDF”. Para enviar, compartilhe o arquivo baixado pelo celular.')
 guide('swap',1,'Trocar um plantão',/permut|tro[cq](?!ar de mes)|substitu/,
- 'Toque no dia do plantão original e em “Editar”. Escolha “Troca de Plantão” em azul. Selecione 24h, 12h dia ou 12h noite. Ajuste data e horário e anote com quem trocou em “Observações”. Salve. Editar o registro original evita somar as horas duas vezes.')
+ 'Toque no dia do plantão original e em “Editar”. Escolha “Troca de Plantão” em azul. Toque em “24h” ou “12h”. Para 12h, escolha “Dia” ou “Noite”. Confira a data e ajuste o campo “Início do plantão” e anote com quem trocou em “Observações”. Salve. Editar o registro original evita somar as horas duas vezes.')
 guide('colors',1,'Cores e siglas',/\b(cor|cores|siglas?|legenda|sr|cir|md|mn|verde|azul|roxo|laranja|rosa)\b/,
  'SR · verde · Santa Rita 24h\nMD · laranja · Morros dia 12h\nMN · roxo · Morros Noite 12h\nTP · azul · Troca de Plantão. TP24 para 24h, TP12D para 12h dia e TP12N para 12h noite.\nF · rosa · Folga, sem horas trabalhadas.')
 guide('off',1,'Marcar uma folga',/folg|descanso/,
