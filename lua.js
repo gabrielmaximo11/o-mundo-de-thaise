@@ -24,7 +24,7 @@ async function enter(e){
  try{
  if(name==='gabriel maximo'&&!code&&hex(await sub.digest('SHA-256',enc.encode(pass)))==='a2738cb54c45dc156d814658a50c41cf87cf7d1b82d5f4fab64abd0893627fe8'){
  demo=true;db=JSON.parse(sessionStorage.luaDemo||'null')||empty()
- if(!sessionStorage.luaDemo){db.shifts=types.map((_,t)=>({id:id(),date:month+'-'+pad(2+t*5),t,obs:t===1?'Permuta confirmada · exemplo':'',start:['07:00','07:00','07:00','19:00',''][t]}));db.cash=['Salário','Fixo','Variável','Investimento','Caixinha'].map((kind,i)=>({id:id(),kind,date:today,title:['Exemplo de salário','Aluguel','Mercado','Aporte','Viagem'][i],value:[450000,120000,32000,20000,25000][i]}));db.notes=[{id:id(),title:'Minha semana',body:'Conferir as permutas e separar um tempo para estudar.',pin:true,date:today}];sessionStorage.luaDemo=JSON.stringify(db)}
+ if(!sessionStorage.luaDemo){db.shifts=types.map((_,t)=>({id:id(),date:month+'-'+pad(2+t*5),t,obs:t===1?'Permuta confirmada · exemplo':'',start:['07:00','07:00','07:00','19:00',''][t]}));db.cash=['Salário','Fixo','Variável','Investimento','Caixinha'].map((kind,i)=>({id:id(),kind,date:today,title:['Exemplo de salário','Aluguel','Mercado','Aporte','Viagem'][i],value:[450000,120000,32000,20000,25000][i]}));let due=iso(new Date(dt(today).getTime()+4*86400000));Object.assign(db.cash[1],{due:true,paid:false,date:due});db.cash.push({id:id(),title:kinds[5],kind:kinds[5],date:today,value:30000},{id:id(),title:kinds[6],kind:kinds[6],date:today,value:240000});db.plans={[month]:{limit:240000,target:45000,goal:900000}};db.notes=[{id:id(),title:'Minha semana',body:'Conferir as permutas e separar um tempo para estudar.',pin:true,date:today}];sessionStorage.luaDemo=JSON.stringify(db)}
  }else{
  if(name!=='thaise cristian')throw Error('Confira usuário e senha.')
  if(code&&pass!==repeat)throw Error('As senhas precisam ser iguais.')
@@ -61,7 +61,7 @@ const dot=t=>'<span class="dot" style="background:'+colors[t]+'"></span>',dateLi
 function shiftRow(s){return `<div class="line">${dot(s.t)}<b>${dateLine(s.date)}</b><div class="grow">${types[s.t]}<br><small>${s.start||''} ${esc(s.obs)}</small></div>${btn('Editar',"editShift('"+s.date+"','"+s.id+"')")}</div>`}
 function home(){
  let d=devos[day%devos.length],n=db.notes.find(x=>x.pin)||db.notes[0]
- return `<section class="sky hero"><em>${fmt(today,{weekday:'long',day:'numeric',month:'long'})}</em><h1>Olá, Thaise Cristian</h1><p>Sou a Lua, sua secretária virtual. Vamos cuidar do seu dia, um passo de cada vez?</p>${btn('Minha escala →','show(1)')}</section><div class="grid"><article class="card soft"><em>Palavra do dia · ${d[0]}</em><h2 style="margin-top:14px">${d[2]}</h2><p>${d[3]}</p><b>${d[4]}</b><p>${btn('Abrir estudo bíblico','show(4)')}</p></article><article class="card"><div class="bar"><h3>Na sua agenda</h3>${btn('+ Marcar','editShift(today)')}</div>${ordered().filter(x=>x.date>=today).slice(0,3).map(shiftRow).join('')||'<p>Seus próximos plantões e folgas vão aparecer aqui.</p>'}</article></div><section class="grid"><div class="card muted"><em>Concursos · ${db.xp} XP</em><h3>${esc(selected()[0])}</h3>${btn('Continuar estudando →','show(2)')}</div><div class="card"><em>Anotações</em><h3>${esc(n?.title||'Um lembrete para hoje')}</h3><p>${esc(n?.body.slice(0,110))}</p>${btn('+ Anotar','editNote()')}</div></section>`
+ return `<section class="sky hero"><em>${fmt(today,{weekday:'long',day:'numeric',month:'long'})}</em><h1>Olá, Thaise Cristian</h1><p>Sou a Lua, sua secretária virtual. Vamos cuidar do seu dia, um passo de cada vez?</p>${btn('Minha escala →','show(1)')}</section>${duePanel()}<div class="grid"><article class="card soft"><em>Palavra do dia · ${d[0]}</em><h2 style="margin-top:14px">${d[2]}</h2><p>${d[3]}</p><b>${d[4]}</b><p>${btn('Abrir estudo bíblico','show(4)')}</p></article><article class="card"><div class="bar"><h3>Na sua agenda</h3>${btn('+ Marcar','editShift(today)')}</div>${ordered().filter(x=>x.date>=today).slice(0,3).map(shiftRow).join('')||'<p>Seus próximos plantões e folgas vão aparecer aqui.</p>'}</article></div><section class="grid"><div class="card muted"><em>Concursos · ${db.xp} XP</em><h3>${esc(selected()[0])}</h3>${btn('Continuar estudando →','show(2)')}</div><div class="card"><em>Anotações</em><h3>${esc(n?.title||'Um lembrete para hoje')}</h3><p>${esc(n?.body.slice(0,110))}</p>${btn('+ Anotar','editNote()')}</div></section>`
 }
 function monthBar(){return `<div class="row">${btn('‹','move(-1)')}<input type="month" aria-label="Mês" style="width:auto;margin:0" value="${month}" onchange="if(this.value){month=this.value;show()}">${btn('›','move(1)')}${btn('Hoje','month=today.slice(0,7);show()')}</div>`}
 function move(n){let d=dt(month+'-01');d.setMonth(d.getMonth()+n);month=iso(d).slice(0,7);show()}
@@ -113,15 +113,140 @@ function exportPDF(obs){
  pdf+=xref+'trailer\n<< /Size '+(objs.length+1)+' /Root 1 0 R >>\nstartxref\n'+pdf.length+'\n%%EOF'
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}));a.download='Escala_Thaise_'+month+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);modal.close()
 }
-const kinds=['Salário','Fixo','Variável','Investimento','Caixinha']
-function finance(){
- let a=monthly(db.cash),v=kinds.map(k=>a.reduce((n,x)=>n+(x.kind===k?x.value:0),0)),free=v[0]-v.slice(1).reduce((x,y)=>x+y,0),boxes=new Map()
- for(let x of db.cash.filter(x=>x.kind==='Caixinha'&&x.date.slice(0,7)<=month)){let o=boxes.get(x.title)||{v:0,g:0,date:''};o.v+=x.value;if(x.goal&&x.date>o.date){o.g=x.goal;o.date=x.date}boxes.set(x.title,o)}
- return `<div class="bar"><h1>Minhas finanças</h1>${btn('+ Lançamento','editCash()','primary')}</div>${monthBar()}<section class="grid"><div class="card muted"><em>Disponível no mês</em><h1 class="${free<0?'warn':''}">${money(free)}</h1><small>Salários menos gastos, aportes e valores guardados no mês.</small>${kinds.map((k,i)=>'<div class="line"><span class="grow">'+k+'</span><b>'+money(v[i])+'</b></div>').join('')}</div><div class="card"><h2>Minhas caixinhas</h2>${Array.from(boxes,([t,o])=>'<div><b>'+esc(t)+'</b><p>'+money(o.v)+(o.g?' de '+money(o.g)+'</p><progress value="'+o.v+'" max="'+o.g+'"></progress>':'</p>')+'</div>').join('')||'<p>Crie uma caixinha para sua primeira meta.</p>'}<small>Acumulado até este mês. Use o mesmo nome para somar aportes.</small><p>${btn('+ Guardar dinheiro',"editCash('',4)")}</p></div></section><div class="card"><h2>Movimentações</h2>${a.sort((x,y)=>y.date.localeCompare(x.date)).map(x=>`<div class="line"><span class="grow">${esc(x.title)}<br><small>${dateLine(x.date)} · ${x.kind}</small></span><b>${money(x.value)}</b>${btn('Editar',"editCash('"+x.id+"')")}</div>`).join('')||'Nenhum lançamento neste mês.'}</div>`
+const kinds=['Salário','Fixo','Variável','Investimento','Caixinha','Reserva de emergência','Saldo inicial da reserva']
+const currentDay=()=>iso(new Date()),period=d=>d.slice(0,7),cashSum=a=>a.reduce((v,x)=>v+x.value,0)
+function planFor(m){
+ const key=Object.keys(db.plans||{}).filter(k=>k<=m).sort().pop()
+ return db.plans?.[key]||{limit:0,target:0,goal:0}
 }
-function editCash(i,k=0){let x=db.cash.find(a=>a.id===i)
- pop('Lançamento',`<form onsubmit="saveCash(event,'${i||''}')"><label>Tipo<select name="kind" onchange="this.form.goal.parentElement.hidden=this.value!=='Caixinha'">${kinds.map(v=>'<option '+(v===(x?.kind||kinds[k])?'selected':'')+'>'+v+'</option>').join('')}</select></label><label>Descrição ou nome da caixinha<input name="title" maxlength="70" required pattern=".*\\S.*" value="${esc(x?.title)}"></label><label>Data<input type="date" name="date" required value="${x?.date||(today.startsWith(month)?today:month+'-01')}"></label><label>Valor em R$<input name="value" required type="number" min=".01" max="999999999" step=".01" value="${x?x.value/100:''}"></label><label ${(x?.kind||kinds[k])==='Caixinha'?'':'hidden'}>Meta em R$ (opcional)<input name="goal" type="number" min=".01" step=".01" value="${x?.goal?x.goal/100:''}"></label>${controls('cash',x)}</form>`)}
-function saveCash(e,i){e.preventDefault();let x=Object.fromEntries(new FormData(e.target));x.id=i||id();x.title=x.title.trim();x.value=Math.round(x.value*100);x.goal=Math.round(x.goal*100);month=x.date.slice(0,7);put('cash',x)}
+function monthlyDate(date,n){
+ const [y,m,d]=date.split('-').map(Number),last=new Date(y,m+n,0)
+ last.setDate(Math.min(d,last.getDate()))
+ return iso(last)
+}
+function dueList(now){
+ return db.cash.filter(x=>x.kind==='Fixo'&&x.due&&!x.paid).map(x=>({...x,days:(Date.parse(x.date)-Date.parse(now))/86400000})).filter(x=>x.days<=10).sort((a,b)=>a.days-b.days)
+}
+function payment(i){
+ const x=db.cash.find(a=>a.id===i)
+ if(!x||x.kind!=='Fixo'||!x.due)return
+ x.paid=!x.paid
+ change();show()
+}
+function duePanel(now=currentDay()){
+ const list=dueList(now),upcoming=list.filter(x=>x.days>=0),late=list.length-upcoming.length
+ const old=db.cash.filter(x=>x.kind==='Fixo'&&!x.due&&period(x.date)===period(now))
+ return `<section class="card"><div class="bar"><div><em>Lua · próximos 10 dias</em><h3 style="margin:6px 0">Contas a vencer</h3><small>${upcoming.length} a vencer · ${money(cashSum(upcoming))}${late?' · '+late+' em atraso':''}</small></div>${btn('Finanças →','month=period(currentDay());show(3)')}</div>
+ ${!list.length?'<small>Nenhuma conta pendente com vencimento cadastrado neste período.</small>':''}
+ ${list.map(x=>`<div class="line"><span class="pill ${x.days<=0?'warn soft':''}">${x.days<0?'Em atraso':x.days===0?'Hoje':x.days===1?'Amanhã':'Em '+x.days+' dias'}</span><div class="grow"><b>${esc(x.title)}</b><br><small>Vencimento em ${fmt(x.date)}</small></div><b>${money(x.value)}</b>${btn('Marcar como paga',"payment('"+x.id+"')")}</div>`).join('')}
+ ${old.length?'<p class="sub">Há custos fixos do mês sem vencimento confirmado. Edite esses lançamentos em Finanças para ativar os lembretes.</p>':''}</section>`
+}
+function summary(m,now=currentDay()){
+ const items=db.cash.filter(x=>period(x.date)===m),plan=planFor(m)
+ const [salary,fixed,variable,invest,boxes,deposit]=kinds.map(k=>cashSum(items.filter(x=>x.kind===k)))
+ const spend=fixed+variable,free=salary-spend-invest-boxes-deposit
+ const saved=cashSum(db.cash.filter(x=>kinds.indexOf(x.kind)>=5&&period(x.date)<=m&&x.date<=now))
+ return {items,plan,salary,fixed,variable,invest,boxes,deposit,spend,free,saved}
+}
+function profile(s){
+ const {salary,fixed,variable,spend,free,deposit,plan,items}=s
+ const gap=Math.max(0,plan.target-deposit),left=plan.limit-spend
+ const big=items.filter(x=>x.kind==='Variável').sort((a,b)=>b.value-a.value)[0]
+ const review=big?'Comece revisando “'+big.title+'”, seu maior gasto variável ('+money(big.value)+').':'Confira os compromissos fixos antes de assumir novas parcelas.'
+ if(!salary)return ['Faltam dados','Registre os salários dos dois empregos para comparar sua renda com os gastos.']
+ 
+ if(spend>salary)return ['Gastos acima da renda','As despesas ultrapassam os salários em '+money(spend-salary)+'. '+review]
+ if(free<0)return ['Saldo negativo','Faltam '+money(-free)+' para cobrir gastos e aportes. Confira se registrou o mesmo aporte como investimento e reserva. '+review]
+ if(!spend)return ['Orçamento incompleto','Inclua as contas fixas e as despesas do dia a dia para avaliar quanto pode guardar.']
+ if(plan.limit&&left<0)return ['Acima do teto','Você passou do limite em '+money(-left)+'. '+review]
+ if(!plan.limit)return ['Teto a definir','Restam '+money(free)+' após os lançamentos. Defina o teto de gastos e a meta de aporte em Planejar mês.']
+ const room=Math.min(left,Math.max(0,free-gap))
+ if(gap>free)return ['Meta de aporte em risco','Faltam '+money(gap-free)+' no orçamento para completar a meta. '+review]
+ if(gap)return ['Dentro do teto · aporte pendente','Faltam '+money(gap)+' para a meta de aporte. Reservando esse valor, sobram '+money(room)+' para novos gastos dentro do teto.']
+ if(!deposit)return ['Dentro do teto · sem aporte','A margem de gastos é de '+money(room)+'. Defina uma meta mensal de reserva que caiba no saldo de '+money(free)+'.']
+ return ['Dentro do teto · com reserva','Você destinou '+money(deposit)+' à reserva'+(plan.target?' e cumpriu a meta do mês':'')+'. Para manter o orçamento, limite os novos gastos a '+money(room)+'.']
+}
+function meter(v,max,color='#75569c'){
+ return max?'<div role="img" aria-label="'+Math.round(v/max*100)+' por cento" style="height:10px;background:#e9e3ee;border-radius:10px;overflow:hidden;margin:10px 0"><div style="height:100%;background:'+color+';width:'+Math.min(100,v/max*100)+'%"></div></div>':''
+}
+function finance(){
+ const s=summary(month),{items,plan,salary,fixed,variable,spend,deposit,free,invest,boxes,saved}=s,[label,tip]=profile(s)
+ const jars=new Map()
+ for(let x of db.cash.filter(x=>x.kind==='Caixinha'&&period(x.date)<=month)){
+  let o=jars.get(x.title)||{v:0,g:0,date:''};o.v+=x.value
+  if(x.goal&&x.date>o.date){o.g=x.goal;o.date=x.date}jars.set(x.title,o)
+ }
+ const metrics=[['Salários',salary,'#267969'],['Fixos',fixed,'#8257a3'],['Variáveis',variable,'#bc6428'],['Teto de gastos',plan.limit||null,'#654788'],['Aporte na reserva',deposit,'#267969'],['Saldo do mês',free,free<0?'#a43754':'#342d44']]
+ const pending=items.filter(x=>x.kind==='Fixo'&&x.due&&!x.paid)
+ return `<div class="bar"><h1>Minhas finanças</h1><div class="row">${btn('Planejar mês','editPlan()')}${btn('+ Lançamento','editCash()','primary')}</div></div>${monthBar()}
+ <section class="moneyCards">${metrics.map(([t,v,c])=>`<div class="card"><small>${t}</small><b style="color:${c}">${v===null?'A definir':money(v)}</b></div>`).join('')}</section>
+ <section class="grid"><article class="card"><em>Orçamento mensal</em><h2 style="margin-top:12px">${money(spend)} em gastos</h2>${plan.limit?meter(spend,plan.limit,spend>plan.limit?'#ad3c57':'#75569c')+'<b>'+Math.round(spend/plan.limit*100)+'% do teto · '+money(Math.abs(plan.limit-spend))+(spend>plan.limit?' acima':' restantes')+'</b>':btn('Definir teto','editPlan()')}
+ <p class="sub">O teto inclui custos fixos e variáveis, mesmo os que ainda vão vencer.</p>
+ ${[['Fixos a pagar',cashSum(pending)],['Investimentos',invest],['Outras caixinhas',boxes]].map(([n,v])=>'<div class="line"><span class="grow">'+n+'</span><b>'+money(v)+'</b></div>').join('')}
+ <p class="sub">O saldo desconta gastos, investimentos e aportes dos salários. Pagar uma conta já lançada apenas atualiza a situação.</p></article>
+ <article class="card muted"><em>Lua · perfil do mês</em><h2 style="margin-top:12px">${label}</h2><p>${esc(tip)}</p><small>Leitura dos lançamentos do mês selecionado. Valores ausentes podem mudar a análise.</small></article></section>
+ <section class="grid"><article class="card" style="background:#e9f5f1"><em style="color:#256854">Caixinha · reserva de emergência</em><h1 style="margin:12px 0">${money(saved)}</h1><small>Saldo inicial e aportes até ${month<period(currentDay())?'o fim deste mês':'hoje'}.</small>
+ ${plan.goal?meter(saved,plan.goal,'#277b65')+'<b>Meta total de '+money(plan.goal)+'</b>':''}
+ <p>Aporte do mês · <b>${money(deposit)}</b>${plan.target?' de '+money(plan.target):''}</p>${meter(deposit,plan.target,'#277b65')}
+ <p class="sub">${plan.target?(deposit>=plan.target?'Meta mensal atingida.':'Faltam '+money(plan.target-deposit)+' para a meta mensal.'):'Defina a meta de aporte em Planejar mês.'}</p>
+ <div class="row">${btn('+ Aportar',"editCash('',5)",'primary')}${db.cash.some(x=>x.kind===kinds[6])?'':btn('Informar saldo inicial',"editCash('',6)")}</div></article>
+ <article class="card"><em>Outras caixinhas</em><h2 style="margin-top:12px">${money(Array.from(jars.values()).reduce((a,x)=>a+x.v,0))}</h2>${Array.from(jars,([t,o])=>'<b>'+esc(t)+'</b><p>'+money(o.v)+(o.g?' de '+money(o.g):'')+'</p>'+meter(o.v,o.g)).join('')||'<p>Crie uma caixinha para sua primeira meta.</p>'}<p class="sub">Acumulado até este mês. Use o mesmo nome para somar aportes. Se já guardava a reserva aqui, edite o tipo dos aportes em vez de lançá-los de novo.</p>${btn('+ Guardar dinheiro',"editCash('',4)")}</article></section>
+ <div class="card"><h2>Movimentações</h2>${items.sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="line"><div class="grow"><b>${esc(x.title)}</b><br><small>${dateLine(x.date)} · ${x.kind}${x.kind==='Fixo'?' · '+(!x.due?'Confirmar vencimento':x.paid?'Pago':x.date<currentDay()?'Em atraso':'A pagar'):''}</small></div><b>${money(x.value)}</b>${x.kind==='Fixo'&&x.due?btn(x.paid?'Reabrir':'Marcar como paga',"payment('"+x.id+"')"):''}${btn('Editar',"editCash('"+x.id+"')")}</div>`).join('')||'Nenhum lançamento neste mês.'}</div>`
+}
+function cashInput(name,title,value,required=false){
+ return `<label>${title} (R$)<input name="${name}" type="number" min="${required?'.01':'0'}" max="999999999" step=".01" ${required?'required':''} value="${value?value/100:''}"></label>`
+}
+function editPlan(){
+ const p=planFor(month)
+ pop('Planejar mês',`<form onsubmit="savePlan(event)"><p class="sub">Válido a partir de ${fmt(month+'-01',{month:'long',year:'numeric'})} até o próximo plano registrado. Deixe em branco para ficar sem meta.</p>${cashInput('limit','Teto de gastos fixos e variáveis',p.limit)}${cashInput('target','Aporte mensal na reserva',p.target)}${cashInput('goal','Meta total da reserva',p.goal)}<p class="sub">A meta não movimenta dinheiro. Registre cada aporte realizado na caixinha de emergência.</p><button class="primary">Salvar plano</button></form>`)
+}
+const cents=v=>Math.round((Number(v)||0)*100)
+function savePlan(e){
+ e.preventDefault()
+ let f=Object.fromEntries(new FormData(e.target))
+ db.plans??={};db.plans[month]={limit:cents(f.limit),target:cents(f.target),goal:cents(f.goal)}
+ change();show()
+}
+function cashFields(f){
+ let k=kinds.indexOf(f.elements.kind.value)
+ f.querySelector('[data-date]').textContent=k===1?'Vencimento':'Data'
+ f.querySelector('[data-fixed]').hidden=k!==1
+ f.elements.goal.parentElement.hidden=k!==4
+ f.elements.title.required=k<5
+ f.elements.title.parentElement.hidden=k>=5
+ f.elements.date.max=k>=5?currentDay():'9999-12-31'
+}
+function editCash(i,k=0){
+ let x=db.cash.find(a=>a.id===i),now=currentDay()
+ if(x)k=kinds.indexOf(x.kind)
+ if(!x&&k>=5&&month>period(now))return pop('Aporte futuro','Use Planejar mês para definir a meta. Registre o valor na data em que for guardado.')
+ const date=x?.date||(now.startsWith(month)?now:month+'-01')
+ const suggestion=k===5?Math.max(0,planFor(month).target-summary(month).deposit):0
+ pop('Lançamento',`<form id="cashEntry" onsubmit="saveCash(event,'${i||''}')"><label>Tipo<select name="kind" onchange="cashFields(this.form)">${kinds.map((v,j)=>'<option '+(j===k?'selected':'')+'>'+v+'</option>').join('')}</select></label>
+ <label>Descrição ou nome da caixinha<input name="title" maxlength="70" value="${esc(x?.title)}"></label>
+ <label><span data-date>Data</span><input type="date" name="date" required value="${date}"></label>
+ <div data-fixed>${x?.kind==='Fixo'&&!x.due?'<p class="sub">Confira a data de vencimento deste lançamento antigo antes de salvar.</p>':''}
+ <label><input type="checkbox" style="width:auto" name="paid" ${x?.paid?'checked':''}> Conta já paga</label>
+ ${!x?'<label>Repetir mensalmente<select name="months"><option value="1">Somente este mês</option><option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option></select></label><small>Inclui o mês inicial. Apenas a primeira conta pode começar paga. Cada vencimento pode ser editado separadamente.</small>':''}</div>
+ ${cashInput('value','Valor',x?.value??suggestion,true)}${cashInput('goal','Meta da caixinha',x?.goal)}
+ ${controls('cash',x)}</form>`)
+ cashFields($('#cashEntry'))
+}
+function saveCash(e,i){
+ e.preventDefault()
+ const f=Object.fromEntries(new FormData(e.target)),k=kinds.indexOf(f.kind)
+ const title=k>=5?kinds[k]:f.title.trim()
+ if(!title)return alert('Informe a descrição.')
+ if(k===6&&db.cash.some(x=>x.kind===kinds[6]&&x.id!==i))return alert('Já existe um saldo inicial. Edite o registro original ou escolha Reserva de emergência para um novo aporte.')
+ if(k>=5&&f.date>currentDay())return alert('Registre somente valores já guardados.')
+ const n=k===1&&!i?Number(f.months||1):1
+ const rows=Array.from({length:n},(_,j)=>({
+ id:i||id(),title,kind:f.kind,date:j?monthlyDate(f.date,j):f.date,value:cents(f.value),goal:k===4?cents(f.goal):0,
+ ...(k===1?{due:true,paid:!j&&!!f.paid}:{})
+ }))
+ if(k===1&&rows.some(r=>db.cash.some(x=>x.id!==i&&x.kind==='Fixo'&&x.date===r.date&&x.title.toLowerCase()===title.toLowerCase()))&&!confirm('Já existe uma conta com esse nome e vencimento. Deseja continuar mesmo assim?'))return
+ db.cash=rows.concat(db.cash.filter(x=>x.id!==i));month=period(f.date);change();show()
+}
 function notes(){return `<div class="bar"><h1>Anotações</h1>${btn('+ Nova nota','editNote()','primary')}</div><input type="search" placeholder="Buscar no título e nas anotações" oninput="document.querySelectorAll('.note').forEach(n=>n.hidden=!n.textContent.toLowerCase().includes(this.value.toLowerCase()))"><section class="grid">${db.notes.slice().sort((x,y)=>+y.pin-+x.pin).map(n=>`<article class="card note ${n.pin?'soft':''}"><em>${n.pin?'Fixada · ':''}${fmt(n.date)}</em><h2>${esc(n.title)}</h2><p>${esc(n.body)}</p>${btn('Editar',"editNote('"+n.id+"')")}</article>`).join('')||'<p>Guarde aqui suas ideias, lembretes e orações.</p>'}</section>`}
 function editNote(i,title=''){let x=db.notes.find(a=>a.id===i);pop('Anotação',`<form onsubmit="saveNote(event,'${i||''}')"><label>Título<input name="title" maxlength="90" required value="${esc(x?.title||title)}"></label><label>Texto<textarea name="body" style="min-height:200px" required maxlength="6000">${esc(x?.body)}</textarea></label><label><input type="checkbox" name="pin" style="width:auto" ${x?.pin?'checked':''}> Fixar no início</label>${controls('notes',x)}</form>`)}
 function saveNote(e,i){e.preventDefault();let x=Object.fromEntries(new FormData(e.target));x.id=i||id();x.date=today;x.pin=!!x.pin;put('notes',x)}
