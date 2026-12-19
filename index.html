@@ -48,6 +48,31 @@ aside{overflow-y:auto;gap:22px}nav{gap:3px}nav button{padding:11px 12px}
 .groceries button{padding:10px}
 @media(max-width:800px){nav{display:flex;flex-wrap:wrap;gap:0}nav button{width:20%;min-width:0}nav button:nth-child(n+6){width:25%}nav button:nth-child(8){font-size:clamp(9px,2.45vw,12px)}}
 @media(max-width:420px){.cal .tag{font-size:clamp(8px,2.35vw,10px)}}
-</style><link rel="stylesheet" href="lua-mascote.css?v=1"><link rel="stylesheet" href="lua-livre.css?v=1"><body><div id="app"></div><dialog id="modal"></dialog><script src="estudos.js?v=3"></script><script src="lua.js?v=10"></script><script src="ajuda-lua.js?v=10"></script><script src="vendor/react-18.3.1.min.js"></script><script src="lua-livre.js?v=1"></script></body></html>
+
+#menuToggle,nav .mobileExit{display:none}
+@media(max-width:800px){
+ aside{height:0;padding:0;border:0;overflow:visible;z-index:11}
+ #siteNav{display:none;position:fixed;inset:calc(66px + env(safe-area-inset-top)) 12px auto auto;width:min(278px,calc(100vw - 24px));max-height:calc(100dvh - 82px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;border:1px solid #e8dfee;background:white;box-shadow:0 12px 42px #38294d30;border-radius:18px;padding:8px}
+ #siteNav.expanded{display:grid;grid-template-columns:1fr;gap:2px}
+ #siteNav button{display:flex;width:100%;flex-direction:row;font-size:15px;gap:12px;min-height:44px;padding:10px 14px}
+ #siteNav .mobileExit{border-top:1px solid #eee8f0;border-radius:0;padding-left:44px}
+ #menuToggle{display:flex;position:fixed;top:calc(12px + env(safe-area-inset-top));right:14px;z-index:11;background:#604589;color:white;min-height:44px;padding:10px 14px;box-shadow:0 3px 12px #49365a24}
+ #menuToggle[aria-expanded=true] path{d:path("M5 5L19 19M5 19L19 5")}
+ main>.bar:first-child{padding-right:102px}
+ .account>button{display:none}
+ body main{padding-bottom:calc(94px + env(safe-area-inset-bottom))}
+ body #lua-fab{bottom:calc(12px + env(safe-area-inset-bottom))}
+}
+
+.swapChoice,.swapPeriod{min-width:0;border:0;padding:0;margin:0 0 16px;color:#174c98}
+.swapPeriod{margin:12px 0 0}
+.swapChoice legend{font-weight:600;font-size:13px;margin-bottom:6px}
+.swapChoice div{display:flex;gap:10px}
+.swapChoice label{flex:1;margin:0;position:relative;cursor:pointer}
+.swapChoice input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.swapChoice span{display:block;text-align:center;border:1px solid #9abdf4;background:#eef5ff;padding:10px;border-radius:12px;font-size:15px}
+.swapChoice input:checked+span{background:#2167cf;color:white;border-color:#2167cf}
+.swapChoice input:focus-visible+span{outline:2px solid #174c98;outline-offset:2px}
+</style><link rel="stylesheet" href="lua-mascote.css?v=1"><link rel="stylesheet" href="lua-livre.css?v=1"><body><div id="app"></div><dialog id="modal"></dialog><script src="estudos.js?v=3"></script><script src="lua.js?v=11"></script><script src="ajuda-lua.js?v=11"></script><script src="vendor/react-18.3.1.min.js"></script><script src="lua-livre.js?v=1"></script></body></html>
 
 
