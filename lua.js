@@ -63,9 +63,28 @@ async function sync(){
 }
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}}
 function logout(){if(dirty){sync();return alert('Aguarde a confirmação de salvamento.')}if(demo)sessionStorage.removeItem('luaDemo');location.reload()}
+function toggleMenu(open,focus=false){
+ const trigger=document.getElementById('menuToggle')
+ if(!trigger)return
+ trigger.setAttribute('aria-expanded',String(open))
+ document.getElementById('siteNav').classList.toggle('expanded',open)
+ if(focus) (open?document.querySelector('#siteNav button.active')||document.querySelector('#siteNav button'):trigger).focus()
+}
+if(typeof matchMedia==='function'){
+ const compact=matchMedia('(max-width:800px)')
+ compact.addEventListener('change',()=>toggleMenu(false))
+ function menuAway(e){
+  if(document.querySelector('#siteNav.expanded')&&!e.target.closest('#siteNav,#menuToggle'))toggleMenu(false)
+ }
+ document.addEventListener('click',menuAway)
+ document.addEventListener('focusin',menuAway)
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.querySelector('#siteNav.expanded'))toggleMenu(false,true)
+ })
+}
 function show(i=tab){
  tab=i;modal.close()
- app.innerHTML=`<aside>${brand}<nav>${tabs.map((t,j)=>btn(icon(j)+t,'show('+j+')',j===tab?'active':'')).join('')}</nav><div style="margin-top:auto"><small>Feito com amor por<br>Gabriel Maximo</small></div></aside><main><div class="bar"><div class="row">${mark}<div><b>Lua</b><br><small>Sua secretária virtual</small></div></div><div class="row"><span id="status"></span>${btn('Sair','logout()')}</div></div><div id="check" class="sub"></div><div id="view"></div></main>`
+ app.innerHTML=`<aside>${brand}<nav id="siteNav" aria-label="Navegação principal">${tabs.map((t,j)=>btn(icon(j)+t,'show('+j+')',j===tab?'active':'')).join('')}<button class="mobileExit" onclick="logout()">Sair</button></nav><div style="margin-top:auto"><small>Feito com amor por<br>Gabriel Maximo</small></div></aside><main><div class="bar"><div class="row">${mark}<div><b>Lua</b><br><small>Sua secretária virtual</small></div></div><button type="button" id="menuToggle" aria-expanded="false" aria-controls="siteNav" onclick="toggleMenu(this.getAttribute('aria-expanded')!=='true',true)"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Menu</button><div class="row account"><span id="status"></span>${btn('Sair','logout()')}</div></div><div id="check" class="sub"></div><div id="view"></div></main>`
  statusText();$('#view').innerHTML=[home,calendar,study,finance,bible,notes,Health.cyclePage,Health.medPage,Market.page][i]();window.scrollTo(0,0)
 }
 const dot=t=>'<span class="dot" style="background:'+colors[t]+'"></span>',dateLine=s=>s.slice(8)+'/'+s.slice(5,7),ordered=()=>db.shifts.slice().sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))
@@ -88,18 +107,33 @@ function controls(k,x){return '<div class="bar"><button class="primary">Salvar</
 function removeItem(k,i){if(confirm('Excluir este registro?')){db[k]=db[k].filter(x=>x.id!==i);change();show()}}
 function put(k,x){db[k]=[x,...db[k].filter(v=>v.id!==x.id)];change();show()}
 function updateShiftFields(form){
- const t=Number(form.elements.t.value),mode=form.elements.swap,start=form.elements.start
- mode.disabled=t!==1
- mode.parentElement.hidden=t!==1
- start.disabled=t===4
- start.value=t===1?(swapPeriods.find(o=>o.code===mode.value)?.start||''):t===3?'19:00':t===4?'':'07:00'
+ const {t,duration,swap,start}=form.elements
+ const trading=t.value==='1',half=trading&&duration.value==='12'
+ const group=form.querySelector('.swapChoice'),period=form.querySelector('.swapPeriod')
+ group.hidden=group.disabled=!trading
+ period.hidden=period.disabled=!half
+ start.disabled=t.value==='4'
+ if(!start.dataset.manual||!trading){
+  start.value=trading?(half&&swap.value==='night'?'19:00':'07:00'):t.value==='3'?'19:00':t.value==='4'?'':'07:00'
+  delete start.dataset.manual
+ }
+}
+function swapButtons(s){
+ const current=s?.t===1?swapPeriod(s):null
+ const choices=(name,options,value)=>'<div>'+options.map(([code,label])=>`<label><input type="radio" name="${name}" required value="${code}" ${value===code?'checked':''} onchange="updateShiftFields(this.form)"><span>${label}</span></label>`).join('')+'</div>'
+ return `<fieldset class="swapChoice" ${current?'':'hidden disabled'}><legend>Duração da troca</legend>
+ ${choices('duration',[['24','24h'],['12','12h']],String(current?.hours))}
+ <fieldset class="swapPeriod" ${current?.hours===12?'':'hidden disabled'}><legend>Turno</legend>
+ ${choices('swap',[['day','Dia'],['night','Noite']],current?.code)}</fieldset></fieldset>`
 }
 function editShift(d,i){
  let s=db.shifts.find(x=>x.id===i)
- pop('Marcar escala',`<form onsubmit="saveShift(event,'${i||''}')"><label>Data<input type="date" required name="date" value="${d}"></label>${shiftOrder.map(t=>`<label><input type="radio" style="width:auto;accent-color:${colors[t]}" name="t" value="${t}" ${(s?.t??0)===t?'checked':''} onchange="updateShiftFields(this.form)"> ${dot(t)+types[t]}</label>${t===1?`<label style="padding:12px;border-radius:12px;background:#eef5ff;color:#174c98" ${s?.t===1?'':'hidden'}>Duração e turno da troca<select name="swap" required onchange="updateShiftFields(this.form)" ${s?.t===1?'':'disabled'}><option value="">Selecione o turno</option>${swapPeriods.map(o=>`<option value="${o.code}" ${s?.t===1&&swapPeriod(s).code===o.code?'selected':''}>${o.label}</option>`).join('')}</select></label>`:''}`).join('')}<label>Início do plantão<input type="time" name="start" required value="${s?.start||'07:00'}" ${s?.t===4?'disabled':''}></label><label>Observações da troca, folga ou plantão<textarea name="obs" maxlength="700" placeholder="Com quem trocou, data de origem ou motivo da folga">${esc(s?.obs)}</textarea></label><small>Para substituir um plantão, edite a marcação original. Não registre dados de pacientes.</small>${controls('shifts',s)}</form>`)
+ pop('Marcar escala',`<form onsubmit="saveShift(event,'${i||''}')"><label>Data<input type="date" required name="date" value="${d}"></label>${shiftOrder.map(t=>`<label><input type="radio" style="width:auto;accent-color:${colors[t]}" name="t" value="${t}" ${(s?.t??0)===t?'checked':''} onchange="updateShiftFields(this.form)"> ${dot(t)+types[t]}</label>${t===1?swapButtons(s):''}`).join('')}<label>Início do plantão<input type="time" name="start" required oninput="this.dataset.manual='1'" ${s?.t===1?'data-manual="1"':''} value="${s?.start||'07:00'}" ${s?.t===4?'disabled':''}></label><label>Observações da troca, folga ou plantão<textarea name="obs" maxlength="700" placeholder="Com quem trocou, data de origem ou motivo da folga">${esc(s?.obs)}</textarea></label><small>Para substituir um plantão, edite a marcação original. Não registre dados de pacientes.</small>${controls('shifts',s)}</form>`)
 }
 function interval(s){let a=Date.parse(s.date+'T'+(s.start||'00:00')+'Z');return [a,a+(shiftHours(s)||24)*3600000]}
 function saveShift(e,i){e.preventDefault();let x=Object.fromEntries(new FormData(e.target));x.t=+x.t
+ if(x.t===1&&x.duration==='24')x.swap='24'
+ delete x.duration
  if(x.t===1&&!swapPeriods.some(o=>o.code===x.swap))return alert('Escolha 24h, 12h dia ou 12h noite.')
  if(x.t!==1)delete x.swap
  x.id=i||id();x.start=x.t===4?'':x.start
