@@ -12,10 +12,10 @@ guide('import',2,'Importar um edital',/import|upload|anex|digitaliz|escanead|con
  'Em Concursos, toque em “Importar edital”. Escolha um PDF com texto de até 20 MB. Se o arquivo for uma imagem, cole o conteúdo programático. Confira as matérias e toque em “Montar trilha”. O site seleciona questões do banco pelos temas marcados e não guarda o PDF.',()=>importExam(),'Importar edital')
 guide('pdf',1,'Baixar a escala em PDF',/export|imprim|compartilh|baixar|mandar.*escala|enviar.*escala/,
  'Escolha o mês na Escala e toque em “Exportar PDF”. Marque a opção de observações somente se quiser incluí-las. Toque em “Baixar PDF”. Para enviar, compartilhe o arquivo baixado pelo celular.')
-guide('swap',1,'Trocar um plantão',/permut|tro[cq](?!ar de mes)|cirurg|substitu/,
- 'Toque no dia do plantão original e em “Editar”. Para uma troca de Santa Rita para cirurgia, escolha a opção azul de 24h. Ajuste data e horário e anote com quem trocou em “Observações”. Salve. Editar o registro original evita somar as horas duas vezes.')
+guide('swap',1,'Trocar um plantão',/permut|tro[cq](?!ar de mes)|substitu/,
+ 'Toque no dia do plantão original e em “Editar”. Escolha “Troca de Plantão” em azul. Selecione 24h, 12h dia ou 12h noite. Ajuste data e horário e anote com quem trocou em “Observações”. Salve. Editar o registro original evita somar as horas duas vezes.')
 guide('colors',1,'Cores e siglas',/\b(cor|cores|siglas?|legenda|sr|cir|md|mn|verde|azul|roxo|laranja|rosa)\b/,
- 'SR · verde · Santa Rita, 24h\nCIR · azul · troca para cirurgia, 24h\nMD · laranja · Morros dia, 12h\nMN · roxo · Morros noite, 12h\nF · rosa · folga, sem horas trabalhadas.')
+ 'SR · verde · Santa Rita 24h\nMD · laranja · Morros dia 12h\nMN · roxo · Morros Noite 12h\nTP · azul · Troca de Plantão. TP24 para 24h, TP12D para 12h dia e TP12N para 12h noite.\nF · rosa · Folga, sem horas trabalhadas.')
 guide('off',1,'Marcar uma folga',/folg|descanso/,
  'Na Escala, toque no dia e selecione “Folga” em rosa. Use “Observações” para registrar o motivo e salve. Se a folga substitui um plantão, edite a marcação existente. A folga conta como zero hora.')
 guide('hours',1,'Total de horas',/total.*hora|quantas horas|carga horaria|horas trabalh|som[aá].*hora|conflit|sobrepos|virada da noite/,
