@@ -226,13 +226,13 @@ function button(text,click,cls=''){
 const panel=node('dialog'),fab=button('Lua',()=>openChat()),log=node('div','lua-log'),tools=node('div','lua-tools'),form=node('form','lua-form'),field=node('input'),send=node('button','primary','Enviar')
 panel.id='lua-dialog';panel.setAttribute('aria-label','Conversa com a Lua')
 fab.id='lua-fab';fab.setAttribute('aria-label','Conversar com a Lua');fab.setAttribute('aria-haspopup','dialog')
-fab.insertAdjacentHTML('afterbegin',icon(6))
+fab.insertAdjacentHTML('afterbegin','<span class="lua-bird" aria-hidden="true"></span>')
 field.placeholder='Pergunte à Lua…';field.maxLength=300;field.autocomplete='off';field.setAttribute('aria-label','Sua pergunta')
 form.append(field,send)
 log.setAttribute('role','log');log.setAttribute('aria-label','Conversa');log.setAttribute('aria-live','polite')
 const head=node('div','lua-top'),title=node('div','grow')
 title.append(node('b','','Lua'),node('div','','Guia do site e das finanças'))
-head.insertAdjacentHTML('afterbegin',icon(6))
+head.insertAdjacentHTML('afterbegin','<span class="lua-bird" aria-hidden="true"></span>')
 head.append(title,button('Limpar',()=>{log.replaceChildren();field.value='';context=null;start()}),button('Fechar',()=>panel.close()))
 panel.append(head,log,tools,form)
 document.body.append(fab,panel)
@@ -267,9 +267,13 @@ function openChat(question){
  if(question)ask(question)
  else log.scrollTop=log.scrollHeight
 }
+let poseTimer
 function ask(text,chosen){
  text=text.trim();if(!text)return
  const reply=chosen||resolve(text,tab,month,context)
+ clearTimeout(poseTimer)
+ head.className='lua-top responding'
+ poseTimer=setTimeout(()=>{head.className='lua-top'},900)
  context=reply
  bubble(text,true)
  const box=bubble('')
@@ -302,8 +306,9 @@ function attach(){
  if(view.querySelector('.lua-nudge'))return
  if(tab===0||tab===3){
   const card=node('div','lua-nudge'),s=summary(tab===0?period(currentDay()):month)
+  if(s.plan.target>0&&s.deposit>=s.plan.target)card.className+=' celebrate'
   const note=!s.plan.target?'Que tal escolher uma meta de aporte que caiba no mês?':s.deposit>=s.plan.target?'Você cumpriu o aporte do mês. Vamos conferir o próximo marco?':s.free<=0?'Revise suas contas antes de separar o próximo aporte.':'Vamos conferir quanto falta para o aporte do mês?'
-  card.insertAdjacentHTML('afterbegin',icon(6));card.append(node('span','grow',note),button('Minha reserva →',()=>openChat(tab===0?'Como está minha reserva este mês?':prompts[0])))
+  card.insertAdjacentHTML('afterbegin','<span class="lua-bird" aria-hidden="true"></span>');card.append(node('span','grow',note),button('Minha reserva →',()=>openChat(tab===0?'Como está minha reserva este mês?':prompts[0])))
   const anchor=tab===0?view.querySelector('.hero'):view.querySelector('.moneyCards')
   if(anchor)anchor.after(card)
  }
