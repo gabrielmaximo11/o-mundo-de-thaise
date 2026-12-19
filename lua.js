@@ -1,7 +1,18 @@
 const $=s=>document.querySelector(s), app=$('#app'), modal=$('#modal'), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), pad=n=>String(n).padStart(2,'0'),iso=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-'),today=iso(new Date),day=Date.parse(today)/86400000,dt=s=>new Date(s+'T12:00:00'),fmt=(s,options)=>dt(s).toLocaleDateString('pt-BR',options),money=x=>(x/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),id=()=>crypto.randomUUID()
 const icons=['M3 10L12 3L21 10V21H15V14H9V21H3Z','M3 6H21V21H3ZM7 3V8M17 3V8M3 11H21M8 16H10M14 16H16','M2 9L12 4L22 9L12 14ZM6 11V17Q12 21 18 17V11M22 9V16','M21 8H4Q1 5 5 4H18V8M3 6V20H21V8M21 12H15V16H21','M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20','M5 3H19V17L15 21H5ZM9 8H15M9 12H15M15 21V17H19','M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15ZM17 3V9M14 6H20']
 const icon=i=>'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>',mark='<span class="mark">'+icon(6)+'</span>',brand='<div class="brand">'+mark+'<span>O mundo<br>de Thaise</span></div>',btn=(t,f,c='')=>`<button type="button" class="${c}" onclick="${f}">${t}</button>`,link=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)} ↗</a>`
-const types=['Santa Rita · 24h','Santa Rita · troca para cirurgia · 24h','Morros · dia · 12h','Morros · noite · 12h','Folga'],colors=['#178350','#2167cf','#ff912e','#8041b4','#eb629c'],abbr=['SR','CIR','MD','MN','F'],hours=[24,24,12,12,0],tabs=['Início','Escala','Concursos','Finanças','Bíblia','Anotações']
+// IDs já gravados permanecem estáveis. A ordem visual é independente.
+const shiftOrder=[0,2,3,1,4]
+const swapPeriods=[
+ {code:'24',label:'24h',hours:24,abbr:'TP24',start:'07:00'},
+ {code:'day',label:'12h dia',hours:12,abbr:'TP12D',start:'07:00'},
+ {code:'night',label:'12h noite',hours:12,abbr:'TP12N',start:'19:00'}
+]
+function swapPeriod(s){return swapPeriods.find(o=>o.code===s.swap)||swapPeriods[0]}
+function shiftHours(s){return s.t===1?swapPeriod(s).hours:hours[s.t]}
+function shiftName(s){return types[s.t]+(s.t===1?' · '+swapPeriod(s).label:'')}
+function shiftCode(s){return s.t===1?swapPeriod(s).abbr:abbr[s.t]}
+const types=['Santa Rita 24h','Troca de Plantão','Morros dia 12h','Morros Noite 12h','Folga'],colors=['#178350','#2167cf','#ff912e','#8041b4','#eb629c'],abbr=['SR','TP','MD','MN','F'],hours=[24,null,12,12,0],tabs=['Início','Escala','Concursos','Finanças','Bíblia','Anotações']
 let db,version=0,demo=false,key,secret,salt,tab=0,month=today.slice(0,7),saving=false,dirty=false,revision=0,timer
 const empty=()=>({shifts:[],cash:[],notes:[],reads:[],custom:[],xp:0,wrong:[],history:[],sel:0})
 const enc=new TextEncoder(),hex=a=>Array.from(new Uint8Array(a),v=>v.toString(16).padStart(2,'0')).join(''),sub=crypto.subtle,random=n=>crypto.getRandomValues(new Uint8Array(n))
@@ -58,32 +69,43 @@ function show(i=tab){
  statusText();$('#view').innerHTML=[home,calendar,study,finance,bible,notes,Health.cyclePage,Health.medPage,Market.page][i]();window.scrollTo(0,0)
 }
 const dot=t=>'<span class="dot" style="background:'+colors[t]+'"></span>',dateLine=s=>s.slice(8)+'/'+s.slice(5,7),ordered=()=>db.shifts.slice().sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))
-function shiftRow(s){return `<div class="line">${dot(s.t)}<b>${dateLine(s.date)}</b><div class="grow">${types[s.t]}<br><small>${s.start||''} ${esc(s.obs)}</small></div>${btn('Editar',"editShift('"+s.date+"','"+s.id+"')")}</div>`}
+function shiftRow(s){return `<div class="line">${dot(s.t)}<b>${dateLine(s.date)}</b><div class="grow">${shiftName(s)}<br><small>${s.start||''} ${esc(s.obs)}</small></div>${btn('Editar',"editShift('"+s.date+"','"+s.id+"')")}</div>`}
 function home(){
  let d=devos[day%devos.length],n=db.notes.find(x=>x.pin)||db.notes[0]
  return `<section class="sky hero"><em>${fmt(today,{weekday:'long',day:'numeric',month:'long'})}</em><h1>Olá, Thaise Cristian</h1><p>Sou a Lua, sua secretária virtual. Vamos cuidar do seu dia, um passo de cada vez?</p>${btn('Minha escala →','show(1)')}</section>${duePanel()}<div class="grid"><article class="card soft"><em>Palavra do dia · ${d[0]}</em><h2 style="margin-top:14px">${d[2]}</h2><p>${d[3]}</p><b>${d[4]}</b><p>${btn('Abrir estudo bíblico','show(4)')}</p></article><article class="card"><div class="bar"><h3>Na sua agenda</h3>${btn('+ Marcar','editShift(today)')}</div>${ordered().filter(x=>x.date>=today).slice(0,3).map(shiftRow).join('')||'<p>Seus próximos plantões e folgas vão aparecer aqui.</p>'}</article></div><section class="grid"><div class="card muted"><em>Concursos · ${db.xp} XP</em><h3>${esc(selected()[0])}</h3>${btn('Continuar estudando →','show(2)')}</div><div class="card"><em>Anotações</em><h3>${esc(n?.title||'Um lembrete para hoje')}</h3><p>${esc(n?.body.slice(0,110))}</p>${btn('+ Anotar','editNote()')}</div></section>`
 }
 function monthBar(){return `<div class="row">${btn('‹','move(-1)')}<input type="month" aria-label="Mês" style="width:auto;margin:0" value="${month}" onchange="if(this.value){month=this.value;show()}">${btn('›','move(1)')}${btn('Hoje','month=today.slice(0,7);show()')}</div>`}
 function move(n){let d=dt(month+'-01');d.setMonth(d.getMonth()+n);month=iso(d).slice(0,7);show()}
-const monthly=arr=>arr.filter(x=>x.date.startsWith(month)),week=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],first=()=>dt(month+'-01').getDay(),count=()=>new Date(+month.slice(0,4),+month.slice(5),0).getDate(),sum=a=>a.reduce((v,s)=>v+hours[s.t],0)
-function totals(a){return 'Santa Rita '+sum(a.filter(s=>s.t<2))+'h   •   Morros '+sum(a.filter(s=>s.t>=2))+'h   •   Total '+sum(a)+'h   •   Folgas '+a.filter(s=>s.t===4).length}
+const monthly=arr=>arr.filter(x=>x.date.startsWith(month)),week=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],first=()=>dt(month+'-01').getDay(),count=()=>new Date(+month.slice(0,4),+month.slice(5),0).getDate(),sum=a=>a.reduce((v,s)=>v+shiftHours(s),0)
+function totals(a){return 'Santa Rita '+sum(a.filter(s=>s.t===0))+'h   •   Morros '+sum(a.filter(s=>s.t===2||s.t===3))+'h   •   Trocas '+sum(a.filter(s=>s.t===1))+'h   •   Total '+sum(a)+'h   •   Folgas '+a.filter(s=>s.t===4).length}
 function calendar(){
  let a=monthly(ordered())
- return `<div class="bar"><h1>Minha escala</h1><div class="row">${btn('Exportar PDF','pdfOptions()')}${btn('+ Marcar dia',"editShift(month===today.slice(0,7)?today:month+'-01')",'primary')}</div></div>${monthBar()}<section class="card"><div class="row">${types.map((v,t)=>'<small>'+dot(t)+abbr[t]+' · '+v+'</small>').join('')}</div><div class="cal">${week.map(x=>'<small>'+x+'</small>').join('')+'<span></span>'.repeat(first())+Array.from({length:count()},(_,i)=>{let d=month+'-'+pad(i+1);return btn((i+1)+a.filter(x=>x.date===d).map(x=>`<span class="tag" style="background:${colors[x.t]};color:${[2,4].includes(x.t)?'#31172a':'white'}">${abbr[x.t]}</span>`).join(''),"pick('"+d+"')",d===today?'today':'')}).join('')}</div><b>${totals(a)}</b><p><small>Horas por data de início. Toque no dia para lançar ou ajustar a escala.</small></p></section><section class="card"><h2>Detalhes do mês</h2>${a.map(shiftRow).join('')||'Nenhum dia marcado.'}</section>`
+ return `<div class="bar"><h1>Minha escala</h1><div class="row">${btn('Exportar PDF','pdfOptions()')}${btn('+ Marcar dia',"editShift(month===today.slice(0,7)?today:month+'-01')",'primary')}</div></div>${monthBar()}<section class="card"><div class="row">${shiftOrder.map(t=>'<small>'+dot(t)+abbr[t]+' · '+types[t]+'</small>').join('')}</div><div class="cal">${week.map(x=>'<small>'+x+'</small>').join('')+'<span></span>'.repeat(first())+Array.from({length:count()},(_,i)=>{let d=month+'-'+pad(i+1);return btn((i+1)+a.filter(x=>x.date===d).map(x=>`<span class="tag" title="${shiftName(x)}" aria-label="${shiftName(x)}" style="background:${colors[x.t]};color:${[2,4].includes(x.t)?'#31172a':'white'}">${shiftCode(x)}</span>`).join(''),"pick('"+d+"')",d===today?'today':'')}).join('')}</div><b>${totals(a)}</b><p><small>TP24 = 24h · TP12D = 12h dia · TP12N = 12h noite. Horas por data de início. Toque no dia para lançar ou ajustar a escala.</small></p></section><section class="card"><h2>Detalhes do mês</h2>${a.map(shiftRow).join('')||'Nenhum dia marcado.'}</section>`
 }
 function pop(title,html){modal.innerHTML='<div class="bar"><h3>'+esc(title)+'</h3>'+btn('Fechar','modal.close()')+'</div>'+html;if(!modal.open)modal.showModal()}
 function pick(d){let list=ordered().filter(x=>x.date===d);if(!list.length)return editShift(d);pop(fmt(d),list.map(shiftRow).join('')+btn('+ Marcar','editShift(\''+d+'\')'))}
 function controls(k,x){return '<div class="bar"><button class="primary">Salvar</button>'+(x?btn('Excluir',"removeItem('"+k+"','"+x.id+"')","warn"):'')+'</div>'}
 function removeItem(k,i){if(confirm('Excluir este registro?')){db[k]=db[k].filter(x=>x.id!==i);change();show()}}
 function put(k,x){db[k]=[x,...db[k].filter(v=>v.id!==x.id)];change();show()}
+function updateShiftFields(form){
+ const t=Number(form.elements.t.value),mode=form.elements.swap,start=form.elements.start
+ mode.disabled=t!==1
+ mode.parentElement.hidden=t!==1
+ start.disabled=t===4
+ start.value=t===1?(swapPeriods.find(o=>o.code===mode.value)?.start||''):t===3?'19:00':t===4?'':'07:00'
+}
 function editShift(d,i){
  let s=db.shifts.find(x=>x.id===i)
- pop('Marcar escala',`<form onsubmit="saveShift(event,'${i||''}')"><label>Data<input type="date" required name="date" value="${d}"></label>${types.map((n,t)=>`<label><input type="radio" style="width:auto;accent-color:${colors[t]}" name="t" value="${t}" ${(s?.t??0)===t?'checked':''} onchange="this.form.start.value=${t===3?"'19:00'":"'07:00'"};this.form.start.disabled=${t===4}"> ${dot(t)+n}</label>`).join('')}<label>Início do plantão<input type="time" name="start" required value="${s?.start||'07:00'}" ${s?.t===4?'disabled':''}></label><label>Observações da troca, folga ou plantão<textarea name="obs" maxlength="700" placeholder="Com quem trocou, data de origem ou motivo da folga">${esc(s?.obs)}</textarea></label><small>Para substituir um plantão, edite a marcação original. Não registre dados de pacientes.</small>${controls('shifts',s)}</form>`)
+ pop('Marcar escala',`<form onsubmit="saveShift(event,'${i||''}')"><label>Data<input type="date" required name="date" value="${d}"></label>${shiftOrder.map(t=>`<label><input type="radio" style="width:auto;accent-color:${colors[t]}" name="t" value="${t}" ${(s?.t??0)===t?'checked':''} onchange="updateShiftFields(this.form)"> ${dot(t)+types[t]}</label>${t===1?`<label style="padding:12px;border-radius:12px;background:#eef5ff;color:#174c98" ${s?.t===1?'':'hidden'}>Duração e turno da troca<select name="swap" required onchange="updateShiftFields(this.form)" ${s?.t===1?'':'disabled'}><option value="">Selecione o turno</option>${swapPeriods.map(o=>`<option value="${o.code}" ${s?.t===1&&swapPeriod(s).code===o.code?'selected':''}>${o.label}</option>`).join('')}</select></label>`:''}`).join('')}<label>Início do plantão<input type="time" name="start" required value="${s?.start||'07:00'}" ${s?.t===4?'disabled':''}></label><label>Observações da troca, folga ou plantão<textarea name="obs" maxlength="700" placeholder="Com quem trocou, data de origem ou motivo da folga">${esc(s?.obs)}</textarea></label><small>Para substituir um plantão, edite a marcação original. Não registre dados de pacientes.</small>${controls('shifts',s)}</form>`)
 }
-function interval(s){let a=Date.parse(s.date+'T'+(s.start||'00:00')+'Z');return [a,a+(hours[s.t]||24)*3600000]}
-function saveShift(e,i){e.preventDefault();let x=Object.fromEntries(new FormData(e.target));x.t=+x.t;x.id=i||id();x.start=x.start||'';let [a,b]=interval(x)
+function interval(s){let a=Date.parse(s.date+'T'+(s.start||'00:00')+'Z');return [a,a+(shiftHours(s)||24)*3600000]}
+function saveShift(e,i){e.preventDefault();let x=Object.fromEntries(new FormData(e.target));x.t=+x.t
+ if(x.t===1&&!swapPeriods.some(o=>o.code===x.swap))return alert('Escolha 24h, 12h dia ou 12h noite.')
+ if(x.t!==1)delete x.swap
+ x.id=i||id();x.start=x.t===4?'':x.start
+ let [a,b]=interval(x)
  let conflict=db.shifts.find(s=>{let [c,d]=interval(s);return s.id!==x.id&&c<b&&d>a})
- if(conflict&&!confirm('Conflito com '+types[conflict.t]+' em '+fmt(conflict.date)+'. Manter os dois registros?'))return
+ if(conflict&&!confirm('Conflito com '+shiftName(conflict)+' em '+fmt(conflict.date)+'. Manter os dois registros?'))return
  month=x.date.slice(0,7);put('shifts',x)
 }
 gate()
@@ -95,15 +117,15 @@ function exportPDF(obs){
  function write(x,y,n,str,c=ink){let s=Array.from(String(str),ch=>{let v=ch==='•'?149:ch.charCodeAt(0);return (v>255||v<32?32+31:v).toString(16).padStart(2,'0')}).join('');stream+=rgb(c)+'BT /F '+n+' Tf '+x+' '+(595-y)+' Td <'+s+'> Tj ET\n'}
  function head(title){rect(0,0,842,67,ink);write(26,30,19,'Thaise Cristian   /   '+title,'#ffffff');write(26,51,12,name+'    |    '+totals(list),'#ffdfbc');write(25,578,10,'O mundo de Thaise     /     Lua     /     Horas por data de início do plantão.');write(780,578,10,pages.length+1)}
  head('Escala mensal')
- types.forEach((t,i)=>{let x=[26,163,419,575,741][i];rect(x,81,10,10,colors[i]);write(x+14,90,10,abbr[i]+' '+t)})
+ shiftOrder.forEach((i,j)=>{let t=types[i],x=[26,174,338,515,732][j];rect(x,81,10,10,colors[i]);write(x+14,90,10,abbr[i]+' '+t)})
  week.forEach((n,i)=>write(30+113*i,116,12,n))
  let h=Math.floor(431/Math.ceil((first()+count())/7))
  for(let i=0;i<count();i++){let j=first()+i,x=25+j%7*113,y=125+Math.floor(j/7)*h;rect(x,y,110,h-3,'#f4f0f7');write(x+6,y+15,12,i+1)
  let shifts=list.filter(s=>s.date===month+'-'+pad(i+1))
- shifts.slice(0,3).forEach((s,k)=>{rect(x+4,y+19+16*k,102,14,colors[s.t]);write(x+8,y+30+16*k,10,abbr[s.t]+'   '+s.start+'   '+(hours[s.t]?hours[s.t]+'h':'Folga'),[2,4].includes(s.t)?ink:'#ffffff')});if(shifts.length>3)write(x+50,y+14,9,'+'+(shifts.length-3)+' detalhes')}
+ shifts.slice(0,3).forEach((s,k)=>{rect(x+4,y+19+16*k,102,14,colors[s.t]);write(x+8,y+30+16*k,10,s.t===1?'TP  '+s.start+'  '+swapPeriod(s).label:abbr[s.t]+'   '+s.start+'   '+(shiftHours(s)?shiftHours(s)+'h':'Folga'),[2,4].includes(s.t)?ink:'#ffffff')});if(shifts.length>3)write(x+50,y+14,9,'+'+(shifts.length-3)+' detalhes')}
  pages.push(stream)
  if(list.length){let y=600;for(let s of list){
- let lines=[dateLine(s.date)+'     '+(s.start||'         ')+'     '+types[s.t]]
+ let lines=[dateLine(s.date)+'     '+(s.start||'         ')+'     '+shiftName(s)]
  if(obs&&s.obs)lines.push(...s.obs.split(/\r?\n/).flatMap(l=>l.match(/.{1,89}(?:\s|$)|.{1,89}/g)||[]))
  lines.forEach((line,j)=>{if(y>545){if(y!==600)pages.push(stream);stream='';head('Detalhes da escala');y=94}if(!j)rect(26,y-10,10,10,colors[s.t]);write(j?70:44,y,j?11:12,line);y+=16});y+=9}pages.push(stream)}
  let objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(4+i*2)+' 0 R').join(' ')+'] >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>']
