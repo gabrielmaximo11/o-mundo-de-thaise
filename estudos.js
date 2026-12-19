@@ -98,7 +98,12 @@ async function parsePDF(el){
  let msg=$('#readmsg'),submit=$('#create'),doc
  if(file.size>20*1024*1024){msg.textContent='Arquivo acima de 20 MB. Cole o texto.';return}
  submit.disabled=el.disabled=true;msg.textContent='Abrindo PDF…';$('#edname').value=file.name.replace(/\.pdf$/i,'').slice(0,110)
- try{let pdf=await import('./pdf.min.mjs');pdf.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs';doc=await pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false,disableFontFace:true}).promise
+ try{
+ if(!Uint8Array.prototype.toHex){
+ Object.defineProperty(Uint8Array.prototype,'toHex',{value:function(){return Array.from(this,b=>b.toString(16).padStart(2,'0')).join('')},configurable:true})
+ await import('./pdf.worker.min.mjs')
+ }
+ let pdf=await import('./pdf.min.mjs');pdf.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs';doc=await pdf.getDocument({data:await file.arrayBuffer(),isEvalSupported:false,disableFontFace:true}).promise
  let s='',n=0;while(n<doc.numPages&&n<250&&s.length<300000&&el.isConnected){let page=await doc.getPage(++n);msg.textContent='Lendo página '+n+' de '+doc.numPages;s+=(await page.getTextContent()).items.map(i=>i.str).join(' ')+'\n';page.cleanup()}
  if(!el.isConnected)return
  $('#edtext').value=s.slice(0,300000);detect($('#edtext').value);msg.textContent=s.trim().length<40?'Pouco texto encontrado. Cole o conteúdo manualmente.':n+' página(s) lida(s). '+(n<doc.numPages||s.length>300000?'Leitura parcial. ':'')+'A detecção usa palavras-chave. Revise os temas do seu cargo.'
