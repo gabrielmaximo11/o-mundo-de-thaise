@@ -171,17 +171,21 @@ guide('cycle',6,'Registrar a menstruação',/menstr|ciclo|fluxo menstrual|colica
 guide('forecast',6,'Como funciona a previsão?',/previsao do ciclo/,'Depois de três inícios registrados, a Lua calcula a média dos últimos intervalos, até seis. A previsão aparece depois que você informa o fim do último período. É uma estimativa e não deve ser usada como método contraceptivo.')
 guide('meds',7,'Organizar medicamentos',/medicamento|remedio|dose|comprimido/,'Em Medicamentos, toque em “+ Medicamento”. Copie da prescrição o nome, o tipo, a dose e a unidade. Escolha a data, a frequência e os horários. Use “+ Horário” para incluir mais de um. A agenda não envia alarmes com o site fechado. Para dúvidas sobre dose ou esquecimento, consulte seu médico ou farmacêutico.')
 guide('taken',7,'Registrar uma dose',/tomei|tomada/,'Em Medicamentos, toque no dia e confira o horário. Use “Tomei” ou “Não tomei” apenas para registrar o que aconteceu. Se marcou por engano, toque em “Desfazer”. A agenda não orienta reposição de dose.')
+guide('grocery',8,'Montar a lista',/supermercado|lista de compras|carrinho/,'Em Compras, toque em “+ Item”. Preencha nome, categoria, quantidade e unidade. O preço pode ficar em branco. Se comprar por peso, use a unidade indicada na etiqueta. Marque cada produto que pegar. Use o filtro “Faltam” para ver o que ainda precisa buscar.')
+guide('groceryLimit',8,'Limite da compra',/limite da compra/,'Toque em “Definir limite” na aba Compras. Acompanhe o valor do carrinho e o da lista inteira. Os totais ignoram itens sem preço. O limite dessa compra é independente do teto mensal.')
+guide('checkout',8,'Finalizar e repetir',/finalizar compra/,'Marque os itens do carrinho, toque em “Finalizar compra” e confira a data e o total pago. Marque a opção de Finanças apenas se quiser criar um gasto variável. Os itens pendentes continuam na lista. Em “Compras anteriores”, use “Repetir lista” para trazer os produtos sem os preços antigos.')
 const shortcuts=[
  ['shift','due','exam','reserve','bible','note','sync','login'],
  ['shift','swap','off','colors','hours','past','pdf'],
  ['exam','game','review','import','news'],
  ['cash','pay','due','paid','plan','reserve','jar','balance'],
- ['bible','books'],['note'],['cycle','forecast'],['meds','taken']
+ ['bible','books'],['note'],['cycle','forecast'],['meds','taken'],['grocery','groceryLimit','checkout']
 ]
 const prompts=['Como está minha reserva?','Quanto posso gastar?','Como está meu orçamento?','Quais contas vencem em 10 dias?','Posso gastar R$ 150?','Onde posso economizar?','Comparar com o mês anterior']
 let context=null
 function resolve(text,area,base,previous){
  const q=norm(text),m=periodOf(q,base)
+ if(/supermercado|lista (de |do )?(compras|mercado)|carrinho|finalizar compra|compras anteriores|repetir compra|limite da compra/.test(q)||area===8&&/produto|item|preco|quantidade|limite|finaliz|repetir/.test(q))return /finaliz|repetir|historico|financ|registrar compra/.test(q)?guides.checkout:/limite|preco|total|valor/.test(q)?guides.groceryLimit:guides.grocery
  if(/menstr|ciclo|ovulac|fertil|colica/.test(q)||area===6&&/fluxo|periodo|previsao|sintoma/.test(q))return /previs|estim|proxim|fertil|ovul|atras|quantos dias/.test(q)?guides.forecast:guides.cycle
  if(/medicamento|medicacao|remedio|dose|comprimido|capsula|tomei|tomar|farmaco/.test(q)||area===7&&/horario|agenda|alarme/.test(q))return /tomei|esqueci|tomada|desfazer|registrar.*dose/.test(q)?guides.taken:guides.meds
  if(/(gasto|cust|despesa).*essencia|custo de vida|simular.*reserva/.test(q)&&amount(q))return reserveGuide(m,summary(m),amount(q))
@@ -258,7 +262,7 @@ function suggestions(area){
  select.onchange=()=>{let v=select.value;select.value='';if(guides[v])ask(guides[v].title,guides[v]);else if(v)ask(prompts[Number(v.slice(1))])}
  const quick=node('div','lua-quick')
  quick.append(button('Minha reserva',()=>ask(prompts[0])),button('Quanto posso gastar?',()=>ask(prompts[1])))
- if(area===6||area===7){quick.replaceChildren();for(const k of shortcuts[area])quick.append(button(guides[k].title,()=>ask(guides[k].title,guides[k])));tools.append(quick,select);return}
+ if(area===6||area===7||area===8){quick.replaceChildren();for(const k of shortcuts[area])quick.append(button(guides[k].title,()=>ask(guides[k].title,guides[k])));tools.append(quick,select);return}
  const key=shortcuts[area][0];quick.append(button(guides[key].title,()=>ask(guides[key].title,guides[key])))
  tools.append(quick,select)
 }
