@@ -55,7 +55,7 @@ function logout(){if(dirty){sync();return alert('Aguarde a confirmação de salv
 function show(i=tab){
  tab=i;modal.close()
  app.innerHTML=`<aside>${brand}<nav>${tabs.map((t,j)=>btn(icon(j)+t,'show('+j+')',j===tab?'active':'')).join('')}</nav><div style="margin-top:auto"><small>Feito com amor por<br>Gabriel Maximo</small></div></aside><main><div class="bar"><div class="row">${mark}<div><b>Lua</b><br><small>Sua secretária virtual</small></div></div><div class="row"><span id="status"></span>${btn('Sair','logout()')}</div></div><div id="check" class="sub"></div><div id="view"></div></main>`
- statusText();$('#view').innerHTML=[home,calendar,study,finance,bible,notes,Health.cyclePage,Health.medPage][i]();window.scrollTo(0,0)
+ statusText();$('#view').innerHTML=[home,calendar,study,finance,bible,notes,Health.cyclePage,Health.medPage,Market.page][i]();window.scrollTo(0,0)
 }
 const dot=t=>'<span class="dot" style="background:'+colors[t]+'"></span>',dateLine=s=>s.slice(8)+'/'+s.slice(5,7),ordered=()=>db.shifts.slice().sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))
 function shiftRow(s){return `<div class="line">${dot(s.t)}<b>${dateLine(s.date)}</b><div class="grow">${types[s.t]}<br><small>${s.start||''} ${esc(s.obs)}</small></div>${btn('Editar',"editShift('"+s.date+"','"+s.id+"')")}</div>`}
@@ -406,3 +406,87 @@ tabs.push('Ciclo','Medicamentos')
 icons.push('M20 13a8 8 0 1 1-16 0C4 8 12 2 12 2S20 8 20 13ZM8 14q0 3 3 3','M4 12L12 4a5.7 5.7 0 0 1 8 8l-8 8a5.7 5.7 0 0 1-8-8ZM8 8l8 8')
 
 ;
+tabs.push('Compras')
+icons.push('M2 3h3l3 13h11l3-9H6M10 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0M20 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0')
+const Market=(()=>{
+ const categories=['Hortifruti','Padaria','Carnes e peixes','Laticínios e ovos','Mercearia','Bebidas','Congelados','Higiene','Limpeza','Outros']
+ const units=['un','kg','g','L','mL','pacote','caixa','dúzia','bandeja','frasco']
+ const data=()=>db.market||{items:[],history:[],limit:0}
+ const button=(t,f,c='')=>btn(t,'Market.'+f,c)
+ const qty=x=>x.quantity.toLocaleString('pt-BR',{maximumFractionDigits:3})+' '+x.unit
+ const amount=x=>Math.round(Math.round(x.quantity*1000)*x.price/1000)
+ const sum=a=>a.reduce((v,x)=>v+amount(x),0)
+ const missing=a=>a.filter(x=>x.price===null).length
+ const options=(list,selected)=>list.map(x=>'<option '+(x===selected?'selected':'')+'>'+x+'</option>').join('')
+ let filter='all'
+ function refresh(s,reset=false){
+  db.market=s;change();modal.close()
+  if(reset)filter='all'
+  document.querySelector('#view').innerHTML=page()
+ }
+ function choose(v){filter=v;document.querySelector('#view').innerHTML=page()}
+ function page(){
+  const {items,limit,history}=data(),cart=items.filter(x=>x.done),total=sum(items),inside=sum(cart),unknown=missing(items)
+  const visible=items.filter(x=>filter==='all'||x.done===(filter==='cart'))
+  let out='<div class="bar"><h1>Lista de supermercado</h1><div class="row">'+button('Definir limite','budget()')+button('+ Item','edit()','primary')+'</div></div>'
+  out+='<section class="card muted"><div class="bar"><div><em>No carrinho</em><h2>'+money(inside)+'</h2>'+cart.length+' de '+items.length+' produtos</div><div><em>Lista completa</em><h2>'+money(total)+'</h2><small>Valores informados</small></div></div>'
+  if(limit)out+=meter(inside,limit,inside>limit?'#a43754':'#267969')+'<b>Limite da compra · '+money(limit)+'</b><p class="'+(inside>limit?'warn':'sub')+'">'+(inside>limit?'Carrinho acima do limite em '+money(inside-limit):'Margem no carrinho · '+money(limit-inside))+(total>limit?' · Lista acima do limite em '+money(total-limit):'')+'</p>'
+  if(unknown)out+='<p class="warn">'+unknown+' produto(s) sem preço, fora dos totais. No carrinho, '+missing(cart)+' sem preço.</p>'
+  out+='<div class="bar"><small>Faltam '+(items.length-cart.length)+' produto(s)</small>'+(cart.length?button('Finalizar compra','finish()','primary'):'')+'</div></section>'
+  out+='<div class="row">'+[['all','Todos'],['todo','Faltam'],['cart','No carrinho']].map(([k,t])=>button(t,"choose('"+k+"')",filter===k?'primary':'')).join('')+'</div>'
+  if(!visible.length)out+='<section class="card"><h3>'+(items.length?'Nenhum produto neste filtro':'O que falta em casa?')+'</h3>'+button('+ Adicionar produto','edit()')+'</section>'
+  for(const group of categories){
+   const rows=visible.filter(x=>x.category===group)
+   if(!rows.length)continue
+   out+='<section class="card"><div class="bar"><h3 style="margin:0">'+group+'</h3><small>'+money(sum(rows))+'</small></div>'
+   for(const x of rows)out+='<div class="line groceries"><label class="grow"><input type="checkbox" '+(x.done?'checked':'')+' onchange="Market.toggle(\''+x.id+'\')"><span><b>'+esc(x.title)+'</b><br><small>'+qty(x)+(x.price===null?' · sem preço':' × '+money(x.price))+'</small></span></label><b>'+(x.price===null?'—':money(amount(x)))+'</b>'+button('Editar',"edit('"+x.id+"')")+'</div>'
+   out+='</section>'
+  }
+  out+='<section class="card"><h2>Compras anteriores</h2>'
+  for(const h of history)out+='<details><summary>'+fmt(h.date)+' · '+money(h.value)+' · '+h.items.length+' produto(s)</summary><p>'+h.items.map(x=>esc(x.title)+' · '+qty(x)+(x.price===null?'':' · '+money(amount(x)))).join('\n')+'</p><small>'+(h.cashId?'Despesa registrada na finalização.':'Sem lançamento na finalização.')+'</small><div class="row">'+button('Repetir lista',"repeatList('"+h.id+"')")+button('Excluir histórico',"erase('"+h.id+"')",'warn')+'</div></details>'
+  return out+(history.length?'':'Aqui você poderá consultar e repetir as compras finalizadas.')+'</section>'
+ }
+ function budget(){
+  pop('Limite desta compra','<form onsubmit="Market.setBudget(event)">'+cashInput('limit','Quanto deseja gastar?',data().limit)+'<p class="sub">Em branco remove o limite. Esse valor não altera o teto mensal de Finanças.</p><button class="primary">Salvar</button></form>')
+ }
+ function setBudget(e){e.preventDefault();const s=data();s.limit=cents(e.target.elements.limit.value);refresh(s)}
+ function edit(i=''){
+  const x=data().items.find(x=>x.id===i)
+  pop(x?'Editar produto':'Novo produto','<form onsubmit="Market.save(event,\''+i+'\')"><label>Produto<input name="title" required maxlength="85" placeholder="Ex. Banana" value="'+esc(x?.title)+'"></label><label>Categoria<select name="category">'+options(categories,x?.category||'Mercearia')+'</select></label><div class="row"><label class="grow">Quantidade<input name="quantity" type="number" required min="0.001" max="9999" step="0.001" value="'+(x?.quantity??1)+'"></label><label class="grow">Unidade<select name="unit">'+options(units,x?.unit)+'</select></label></div><label>Preço por unidade escolhida (R$)<input type="number" name="price" min="0" max="999999" step="0.01" placeholder="Opcional" value="'+(x?.price==null?'':x.price/100)+'"></label><small>Para 500 g a preço por quilo, informe 0,5 kg e o preço do quilo.</small><div class="bar"><button class="primary">Salvar</button>'+(x?button('Excluir',"remove('"+i+"')",'warn'):'')+'</div></form>')
+ }
+ function save(e,i){
+  e.preventDefault();const f=Object.fromEntries(new FormData(e.target)),s=data(),prev=s.items.find(x=>x.id===i)
+  if(!f.title.trim()||!(+f.quantity>0)||!units.includes(f.unit)||!categories.includes(f.category))return alert('Confira o nome, a categoria e a quantidade.')
+  const x={id:i||id(),title:f.title.trim(),quantity:+f.quantity,unit:f.unit,category:f.category,price:f.price===''?null:cents(f.price),done:prev?.done||false}
+  if(prev)Object.assign(prev,x);else s.items.push(x)
+  refresh(s,!prev)
+ }
+ function toggle(i){const s=data(),x=s.items.find(x=>x.id===i);if(x){x.done=!x.done;refresh(s)}}
+ function remove(i){if(confirm('Retirar este produto da lista?')){const s=data();s.items=s.items.filter(x=>x.id!==i);refresh(s)}}
+ function finish(){
+  const cart=data().items.filter(x=>x.done)
+  if(!cart.length)return
+  pop('Finalizar compra','<form onsubmit="Market.checkout(event)"><p>'+cart.length+' produto(s) no carrinho. Os itens que faltam continuam na lista.</p>'+(missing(cart)?'<p class="warn">Há produtos sem preço. Informe o total pago no caixa.</p>':'')+cashInput('total','Valor pago no caixa',missing(cart)?0:sum(cart),true)+'<label>Data da compra<input name="date" type="date" max="'+currentDay()+'" value="'+currentDay()+'" required></label><label><input type="checkbox" style="width:auto" name="expense"> Registrar em Finanças como gasto variável</label><p class="sub">Se já registrou esta compra, deixe a opção desmarcada.</p><button class="primary">Confirmar compra</button></form>')
+ }
+ function checkout(e){
+  e.preventDefault();const s=data(),cart=s.items.filter(x=>x.done),f=Object.fromEntries(new FormData(e.target))
+  if(!cart.length||!f.date||f.date>currentDay()||!(cents(f.total)>0))return
+  const h={id:id(),date:f.date,value:cents(f.total),items:cart}
+  if(f.expense){
+   if(db.cash.some(x=>x.kind==='Variável'&&x.date===h.date&&x.value===h.value)&&!confirm('Já existe um gasto variável com essa data e valor. Registrar outro?'))return
+   h.cashId=id();db.cash.unshift({id:h.cashId,title:'Supermercado',date:h.date,value:h.value,kind:'Variável'})
+  }
+  s.history.unshift(h);s.items=s.items.filter(x=>!x.done);s.limit=0;refresh(s,true)
+ }
+ function repeatList(i){
+  const s=data(),h=s.history.find(v=>v.id===i);if(!h)return
+  const fresh=h.items.filter(x=>!s.items.some(y=>x.title.toLowerCase()===y.title.toLowerCase()&&x.unit===y.unit))
+  if(!fresh.length)return alert('Esses produtos já estão na lista.')
+  s.items.push(...fresh.map(x=>({...x,id:id(),done:false,price:null})));refresh(s,true);window.scrollTo(0,0)
+ }
+ function erase(i){
+  if(!confirm('Remover esta compra do histórico? Os lançamentos de Finanças serão preservados.'))return
+  const s=data();s.history=s.history.filter(h=>h.id!==i);refresh(s)
+ }
+ return {page,choose,budget,setBudget,edit,save,toggle,remove,finish,checkout,repeatList,erase}
+})();
