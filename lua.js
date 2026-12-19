@@ -55,7 +55,7 @@ function logout(){if(dirty){sync();return alert('Aguarde a confirmação de salv
 function show(i=tab){
  tab=i;modal.close()
  app.innerHTML=`<aside>${brand}<nav>${tabs.map((t,j)=>btn(icon(j)+t,'show('+j+')',j===tab?'active':'')).join('')}</nav><div style="margin-top:auto"><small>Feito com amor por<br>Gabriel Maximo</small></div></aside><main><div class="bar"><div class="row">${mark}<div><b>Lua</b><br><small>Sua secretária virtual</small></div></div><div class="row"><span id="status"></span>${btn('Sair','logout()')}</div></div><div id="check" class="sub"></div><div id="view"></div></main>`
- statusText();$('#view').innerHTML=[home,calendar,study,finance,bible,notes][i]();window.scrollTo(0,0)
+ statusText();$('#view').innerHTML=[home,calendar,study,finance,bible,notes,Health.cyclePage,Health.medPage][i]();window.scrollTo(0,0)
 }
 const dot=t=>'<span class="dot" style="background:'+colors[t]+'"></span>',dateLine=s=>s.slice(8)+'/'+s.slice(5,7),ordered=()=>db.shifts.slice().sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))
 function shiftRow(s){return `<div class="line">${dot(s.t)}<b>${dateLine(s.date)}</b><div class="grow">${types[s.t]}<br><small>${s.start||''} ${esc(s.obs)}</small></div>${btn('Editar',"editShift('"+s.date+"','"+s.id+"')")}</div>`}
@@ -250,3 +250,159 @@ function saveCash(e,i){
 function notes(){return `<div class="bar"><h1>Anotações</h1>${btn('+ Nova nota','editNote()','primary')}</div><input type="search" placeholder="Buscar no título e nas anotações" oninput="document.querySelectorAll('.note').forEach(n=>n.hidden=!n.textContent.toLowerCase().includes(this.value.toLowerCase()))"><section class="grid">${db.notes.slice().sort((x,y)=>+y.pin-+x.pin).map(n=>`<article class="card note ${n.pin?'soft':''}"><em>${n.pin?'Fixada · ':''}${fmt(n.date)}</em><h2>${esc(n.title)}</h2><p>${esc(n.body)}</p>${btn('Editar',"editNote('"+n.id+"')")}</article>`).join('')||'<p>Guarde aqui suas ideias, lembretes e orações.</p>'}</section>`}
 function editNote(i,title=''){let x=db.notes.find(a=>a.id===i);pop('Anotação',`<form onsubmit="saveNote(event,'${i||''}')"><label>Título<input name="title" maxlength="90" required value="${esc(x?.title||title)}"></label><label>Texto<textarea name="body" style="min-height:200px" required maxlength="6000">${esc(x?.body)}</textarea></label><label><input type="checkbox" name="pin" style="width:auto" ${x?.pin?'checked':''}> Fixar no início</label>${controls('notes',x)}</form>`)}
 function saveNote(e,i){e.preventDefault();let x=Object.fromEntries(new FormData(e.target));x.id=i||id();x.date=today;x.pin=!!x.pin;put('notes',x)}
+
+// Registros dentro do mesmo conjunto de dados cifrado da conta.
+const Health=(()=>{
+ const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000)
+ const plus=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
+ const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&plus(d,0)===d
+ const labelMonth=m=>fmt(m+'-01',{month:'long',year:'numeric'})
+ const shiftsOfMonth=(m,n)=>period(plus(m+'-01',n<0?-1:32))
+ const demoNotice=()=>demo?'<p class="pill warn">Modo de teste · use apenas dados fictícios.</p>':''
+ const note=(name,v,placeholder)=>'<label>Observações<textarea maxlength="600" name="'+name+'" placeholder="'+placeholder+'">'+esc(v)+'</textarea></label>'
+ const field=(label,name,type,val='',options='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(val)+'" '+options+'></label>'
+ const option=(value,label,selected)=>'<option value="'+esc(value)+'" '+(value===selected?'selected':'')+'>'+esc(label)+'</option>'
+ const action=(label,fn,cls='')=>btn(label,'Health.'+fn,cls)
+ let cycleMonth=period(currentDay()),medDay=currentDay()
+ const cycles=()=>[...(db.cycles||[])].sort((a,b)=>b.start.localeCompare(a.start))
+ function overlaps(a,b,now){return a.start<=(b.end||now)&&b.start<=(a.end||now)}
+ function stats(list,now){
+  const starts=list.slice(0,7).map(x=>x.start)
+  const gaps=starts.slice(1).map((v,i)=>days(v,starts[i]))
+  const average=gaps.length>=2?Math.round(gaps.reduce((v,n)=>v+n,0)/gaps.length):0
+  const next=average?plus(starts[0],average):''
+  return {average,next:next&&next>=now&&list[0].end&&next>list[0].end?next:'',count:gaps.length}
+ }
+ function calendar(m,draw){
+  const start=dt(m+'-01'),n=new Date(start.getFullYear(),start.getMonth()+1,0).getDate()
+  return '<div class="cal health-cal">'+week.map(x=>'<small>'+x+'</small>').join('')+'<span></span>'.repeat(start.getDay())+Array.from({length:n},(_,i)=>draw(m+'-'+pad(i+1),i+1)).join('')+'</div>'
+ }
+ function monthNav(m,where){
+  return '<div class="bar hnav"><button type="button" aria-label="Mês anterior" onclick="Health.moveMonth('+where+',-1)">‹</button><label>'+labelMonth(m)+'<input aria-label="Escolher mês" type="month" min="1900-01" max="9998-12" value="'+m+'" onchange="Health.goMonth('+where+',this.value)"></label><button type="button" aria-label="Próximo mês" onclick="Health.moveMonth('+where+',1)">›</button>'+action('Hoje','goToday('+where+')')+'</div>'
+ }
+ function goMonth(where,m){
+  if(!/^\d{4}-(0[1-9]|1[012])$/.test(m)||m<'1900-01'||m>'9998-12')return
+  if(where===6)cycleMonth=m
+  else medDay=m===period(currentDay())?currentDay():m+'-01'
+  show(where)
+ }
+ function goToday(where){goMonth(where,period(currentDay()))}
+ function moveMonth(where,n){goMonth(where,shiftsOfMonth(where===6?cycleMonth:period(medDay),n))}
+ function duration(x,now){const n=days(x.start,x.end||now)+1;return n+(n===1?' dia':' dias')+(x.end?'':' · em andamento')}
+ function cyclePage(){
+  const now=currentDay(),list=cycles(),last=list[0],s=stats(list,now),open=last&&!last.end
+  const cal=calendar(cycleMonth,(date,i)=>{
+   const x=list.find(v=>date>=v.start&&date<=(v.end||now)),est=date===s.next
+   const info=x?'Menstruação registrada':est?'Estimativa de início':date>now?'Data futura':'Registrar início'
+   return '<button class="'+(x?'bleed':est?'estimate':'')+(date===now?' today':'')+'" aria-label="'+fmt(date)+' · '+info+'" '+(date>now?'disabled':'onclick="Health.editCycle(\''+date+'\',\''+(x?.id||'')+'\')"')+'>'+i+'<small>'+(x?(date===x.start?'Início':date===x.end?'Fim':'●'):est?'Prev.':'')+'</small></button>'
+  })
+  let out='<div class="bar"><h1>Ciclo menstrual</h1>'+action(open?'Atualizar período':'+ Registrar início',open?"editCycle('"+last.start+"','"+last.id+"')":"editCycle('"+now+"')",'primary')+'</div>'+demoNotice()
+  out+='<div class="grid"><article class="card rose"><em>Última menstruação</em><h2>'+(last?fmt(last.start):'Primeiro registro')+'</h2>'+(last?duration(last,now):'Toque no dia em que o sangramento começou.')+(open?'<p>'+action('Informar último dia',"editCycle('"+last.start+"','"+last.id+"')")+'</p>':'')+'</article>'
+  out+='<article class="card muted"><em>Próximo início estimado</em><h2>'+(s.next?fmt(s.next):'Sem previsão')+'</h2>'+(s.average?'Média de '+s.average+' dias entre os inícios, com base em '+s.count+' ciclos. '+(open?'Registre o fim para ver a estimativa.':s.next?'':'Confira se há um início mais recente para registrar.'):'Registre pelo menos três inícios para calcular a média.')+'</article></div>'
+  out+='<section class="card">'+monthNav(cycleMonth,6)+'<div class="row"><span class="pill rose">Menstruação</span><span class="pill estimate">Início estimado</span></div>'+cal+'<small>Toque em um dia passado ou em hoje para registrar. A estimativa usa até seis intervalos e pode variar. Não a use como método contraceptivo.</small></section>'
+  out+='<section class="card"><div class="bar"><h2>Histórico</h2>'+action('Adicionar período',"editCycle('"+now+"')")+'</div>'+list.map(x=>'<div class="line"><div class="grow"><b>'+fmt(x.start)+(x.end?' a '+fmt(x.end):'')+'</b><br><small>'+duration(x,now)+(x.flow?' · Fluxo '+esc(x.flow):'')+'</small><p>'+esc([x.symptoms,x.obs].filter(Boolean).join('\n'))+'</p></div>'+action('Editar',"editCycle('"+x.start+"','"+x.id+"')")+'</div>').join('')+(!last?'Seu histórico aparecerá aqui.':'')+'</section>'
+  return out
+ }
+ function editCycle(date,i=''){
+  const x=cycles().find(v=>v.id===i),limits='min="1900-01-01" max="'+currentDay()+'"'
+  pop(x?'Atualizar menstruação':'Registrar menstruação','<form onsubmit="Health.saveCycle(event,\''+i+'\')">'+field('Primeiro dia','start','date',x?.start||date,limits+' required')+field('Último dia · deixe em branco se ainda estiver menstruada','end','date',x?.end,limits)+'<label>Fluxo<select name="flow">'+['','leve','moderado','intenso','variável'].map(v=>option(v,v||'Não informado',x?.flow)).join('')+'</select></label>'+field('Sintomas (opcional)','symptoms','text',x?.symptoms,'maxlength="180"')+note('obs',x?.obs,'O que você deseja lembrar deste período?')+controls('cycles',x)+'</form>')
+ }
+ function saveCycle(e,i){
+  e.preventDefault()
+  const x=Object.fromEntries(new FormData(e.target)),now=currentDay()
+  if(!valid(x.start)||x.start>now||x.end&&(!valid(x.end)||x.end>now||x.end<x.start))return alert('Confira as datas. O último dia deve ser igual ou posterior ao início, até hoje.')
+  if(cycles().some(v=>v.id!==i&&overlaps(v,x,now)))return alert('Esse período coincide com outro registro. Confira as datas e informe o fim do período anterior.')
+  x.id=i||id();cycleMonth=period(x.start);db.cycles??=[];put('cycles',x)
+ }
+ const meds=()=>db.meds||[]
+ const locate=i=>meds().find(x=>x.id===i)
+ function scheduled(x,date){
+  if(date<x.start||x.end&&date>x.end)return false
+  if(x.mode==='once')return date===x.start
+  if(x.mode==='week')return x.week.includes(String(dt(date).getDay()))
+  return x.mode==='daily'
+ }
+ function entries(date){
+  return meds().filter(x=>scheduled(x,date)).flatMap(x=>x.times.map(t=>({x,t,state:x.log?.[date+'@'+t]||''}))).sort((a,b)=>a.t.localeCompare(b.t)||a.x.title.localeCompare(b.x.title))
+ }
+ const freq=x=>x.mode==='once'?'Data única':x.mode==='week'?x.week.map(i=>week[i]).join(', '):'Todos os dias'
+ const description=x=>'<b>'+esc(x.title)+'</b><br><small>'+esc(x.type)+' · '+esc(x.dose)+'</small>'
+ function medPage(){
+  const now=currentDay(),dayItems=entries(medDay),n=dayItems.length,marked=dayItems.filter(a=>a.state).length
+  let out='<div class="bar"><h1>Medicamentos</h1>'+action('+ Medicamento','editMed()','primary')+'</div>'+demoNotice()
+  out+='<section class="card muted"><em>Agenda de '+fmt(medDay)+'</em><h2>'+ (n?marked+' de '+n+' horários registrados':'Sem horários neste dia')+'</h2><small>Use as informações da prescrição. Os horários são locais e aparecem dentro do site. Não há alarme em segundo plano.</small></section>'
+  out+='<section class="card">'+monthNav(period(medDay),7)+calendar(period(medDay),(date,i)=>{
+   const items=entries(date),total=items.length,done=items.filter(a=>a.state).length
+   return '<button onclick="Health.pickDay(\''+date+'\')" aria-label="'+fmt(date)+' · '+total+' horários" aria-pressed="'+(date===medDay)+'" class="'+(date===now?'today ':'')+(date===medDay?'chosen':total?'with-med':'')+'">'+i+'<small>'+(total?done+'/'+total:'')+'</small></button>'
+  })+'<small>O calendário mostra quantos horários foram registrados, inclusive doses marcadas como não tomadas.</small></section>'
+  out+='<section class="card" id="med-day"><h2>'+fmt(medDay,{weekday:'long',day:'numeric',month:'long'})+'</h2>'
+  for(const {x,t,state} of dayItems){
+   const key="'"+x.id+"','"+medDay+"','"+t+"'"
+   out+='<div class="line med-row"><strong>'+t+'</strong><div class="grow">'+description(x)+(x.obs?'<p>'+esc(x.obs)+'</p>':'')+'<span class="pill '+(state==='taken'?'with-med':state?'rose':'')+'">'+(state==='taken'?'Tomada':state?'Não tomada':medDay>now?'Agendada':'Sem registro')+'</span></div><div class="row">'+(medDay>now?'':state?action('Desfazer','mark('+key+",'')"):action('Tomei','mark('+key+",'taken')",'primary')+action('Não tomei','mark('+key+",'missed')"))+'</div></div>'
+  }
+  out+=(n?'':'Escolha outra data no calendário ou cadastre um horário.')+'</section><section class="card"><h2>Meus medicamentos</h2>'
+  for(const x of meds())out+='<div class="line"><div class="grow">'+description(x)+'<p>'+freq(x)+' · '+x.times.join(' · ')+'<br>'+fmt(x.start)+(x.mode!=='once'?(x.end?' até '+fmt(x.end):' · sem data final'):'')+'</p></div>'+action('Editar',"editMed('"+x.id+"')")+'</div>'
+  return out+(meds().length?'':'Nenhum medicamento cadastrado.')+'</section>'
+ }
+ function pickDay(date){medDay=date;show(7);document.querySelector('#med-day')?.scrollIntoView?.({block:'start'})}
+ function mark(i,date,t,state){
+  const x=locate(i)
+  if(!x||date>currentDay()||!scheduled(x,date)||!x.times.includes(t)||!['','taken','missed'].includes(state))return
+  const k=date+'@'+t
+  if(state&&x.log?.[k])return
+  x.log??={}
+  if(state)x.log[k]=state
+  else delete x.log[k]
+  change();pickDay(date)
+ }
+
+ function timeInput(t=''){
+  return '<div class="row med-time"><input type="time" required name="times" aria-label="Horário" value="'+esc(t)+'"><button type="button" aria-label="Remover horário" onclick="if(this.parentNode.parentNode.childElementCount>1)this.parentNode.remove();else alert(\'Mantenha pelo menos um horário.\')">Remover</button></div>'
+ }
+ function addTime(){document.querySelector('#med-times').insertAdjacentHTML('beforeend',timeInput())}
+ function toggleMode(mode){
+  document.querySelector('#med-week').hidden=mode!=='week'
+  document.querySelector('#med-end').hidden=mode==='once'
+  document.querySelector('#med-end input').disabled=mode==='once'
+ }
+ function editMed(i=''){
+  const x=locate(i),mode=x?.mode||'once'
+  let html='<form onsubmit="Health.saveMed(event,\''+i+'\')"><p class="sub">Transcreva os dados da receita. A agenda não calcula doses nem orienta mudanças de tratamento.</p>'
+  html+=field('Medicamento','title','text',x?.title,'required maxlength="90"')+field('Tipo ou apresentação','type','text',x?.type,'required maxlength="65" list="med-types" placeholder="Comprimido, gotas, solução…"')+'<datalist id="med-types">'+['Comprimido','Cápsula','Gotas','Solução','Injetável','Pomada','Inalador','Adesivo'].map(t=>option(t,t)).join('')+'</datalist>'
+  html+=field('Dose e unidade, conforme prescrição','dose','text',x?.dose,'required maxlength="100"')+field('Dia de início','start','date',x?.start||medDay,'required min="1900-01-01" max="9998-12-31"')
+  html+='<label>Frequência<select name="mode" onchange="Health.toggleMode(this.value)">'+option('once','Uma data',mode)+option('daily','Todos os dias',mode)+option('week','Dias da semana',mode)+'</select></label>'
+  html+='<div id="med-week" '+(mode==='week'?'':'hidden')+'><div class="row">'+week.map((w,j)=>'<label><input type="checkbox" name="week" value="'+j+'" '+(x?.week?.includes(String(j))?'checked':'')+'> '+w+'</label>').join('')+'</div></div><div id="med-end" '+(mode==='once'?'hidden':'')+'>'+field('Último dia (opcional)','end','date',x?.end,mode==='once'?'disabled':'')+'</div>'
+  html+='<b>Horários</b><div id="med-times">'+(x?.times||['']).map(timeInput).join('')+'</div>'+action('+ Horário','addTime()')+note('obs',x?.obs,'Informações adicionais da prescrição')
+  html+='<div class="bar"><button class="primary">Salvar</button>'+(x?action('Excluir',"deleteMed('"+i+"')",'warn'):'')+'</div></form>'
+  pop(x?'Editar medicamento':'Novo medicamento',html)
+ }
+ function deleteMed(i){
+  if(confirm('Excluir este medicamento, seus horários e todo o histórico de doses? Para preservar o histórico, defina um último dia em vez de excluir.')){db.meds=meds().filter(x=>x.id!==i);change();show()}
+ }
+ function validateMed(x,prev){
+  if(!x.title||!x.type||!x.dose)return 'Preencha nome, tipo e dose com a unidade.'
+  if(!valid(x.start)||x.end&&(!valid(x.end)||x.end<x.start))return 'Confira as datas de início e término.'
+  if(!x.times.length||x.times.some(t=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))||new Set(x.times).size!==x.times.length)return 'Informe horários válidos, sem repetição.'
+  if(x.mode==='week'&&(!x.week.length||!Array.from({length:7},(_,j)=>plus(x.start,j)).some(d=>scheduled(x,d))))return 'Escolha pelo menos um dia da semana dentro do período.'
+  const keys=Object.keys(prev?.log||{})
+  if(keys.length&&(['title','dose','type'].some(k=>x[k]!==prev[k])||keys.some(k=>!scheduled(x,k.slice(0,10))||!x.times.includes(k.slice(11)))))return 'Essa mudança alteraria um registro de dose já feito. Preserve o histórico encerrando a agenda antiga após a última dose registrada e crie uma nova para a mudança.'
+  return ''
+ }
+ function saveMed(e,i){
+  e.preventDefault()
+  const f=new FormData(e.target),prev=locate(i)
+  const x={id:i||id(),title:f.get('title').trim(),type:f.get('type').trim(),dose:f.get('dose').trim(),mode:f.get('mode'),start:f.get('start'),end:f.get('end')||'',week:f.getAll('week'),times:f.getAll('times').sort(),obs:f.get('obs').trim(),log:prev?.log||{}}
+  const issue=validateMed(x,prev)
+  if(issue)return alert(issue)
+  const similar=meds().some(a=>a.id!==i&&a.title.toLowerCase()===x.title.toLowerCase()&&a.times.some(t=>x.times.includes(t))&&Array.from({length:7},(_,j)=>plus(a.start>x.start?a.start:x.start,j)).some(d=>scheduled(x,d)&&scheduled(a,d)))
+  if(similar&&!confirm('Já existe um horário coincidente para esse nome. Confira a receita para evitar duplicidade. Deseja salvar mesmo assim?'))return
+  const firstDay=Array.from({length:7},(_,j)=>plus(x.start,j)).find(d=>scheduled(x,d))
+  if(!i||!scheduled(x,medDay))medDay=firstDay
+  db.meds??=[];put('meds',x)
+ }
+ return {cyclePage,medPage,editCycle,saveCycle,goMonth,goToday,moveMonth,pickDay,mark,editMed,deleteMed,saveMed,addTime,toggleMode}
+})()
+tabs.push('Ciclo','Medicamentos')
+icons.push('M20 13a8 8 0 1 1-16 0C4 8 12 2 12 2S20 8 20 13ZM8 14q0 3 3 3','M4 12L12 4a5.7 5.7 0 0 1 8 8l-8 8a5.7 5.7 0 0 1-8-8ZM8 8l8 8')
+
+;
